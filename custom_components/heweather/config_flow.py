@@ -15,7 +15,6 @@ from homeassistant.config_entries import (
     ConfigFlow,
     ConfigFlowResult,
     ConfigSubentryFlow,
-    OptionsFlow,
     SubentryFlowResult,
 )
 from homeassistant.core import callback
@@ -58,6 +57,7 @@ from .const import (
     CONF_PROJECT_ID,
     CONF_PUBLIC_KEY,
     CONF_TRACKED_ENTITY,
+    CONF_UPDATE_CREDENTIALS,
     CONF_UPDATE_INTERVAL,
     CONFIG_DISASTER_LEVEL,
     CONFIG_DISASTER_MSG,
@@ -418,6 +418,7 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
         self._region_input: dict[str, Any] = {}
         self._client: QWeatherClient | None = None
         self._reconfig: bool = False
+        self._interval: int = DEFAULT_CONSOLE_UPDATE_INTERVAL
         self._generated_private_key: str | None = None
         self._generated_public_key: str | None = None
 
@@ -428,12 +429,6 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
     ) -> dict[str, type[ConfigSubentryFlow]]:
         """Return supported subentry types."""
         return {SUBENTRY_REGION: RegionSubentryFlow}
-
-    @staticmethod
-    @callback
-    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
-        """Return the options flow for the API Host."""
-        return HeWeatherOptionsFlow()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -489,13 +484,18 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
             self._get_reconfigure_entry(),
             title=host,
             unique_id=f"{host}|{_credential_id(auth_method, credentials)}",
-            data={CONF_API_HOST: host, CONF_AUTH_METHOD: auth_method, **credentials},
+            data={
+                CONF_API_HOST: host,
+                CONF_AUTH_METHOD: auth_method,
+                CONF_CONSOLE_INTERVAL: self._interval,
+                **credentials,
+            },
         )
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Change the API Host of an existing entry."""
+        """Change the API Host, credentials and console polling in one place."""
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -506,9 +506,33 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
                 self._reconfig = True
                 self._api_input = {CONF_API_HOST: host}
                 self._auth_method = user_input[CONF_AUTH_METHOD]
+                self._interval = user_input[CONF_CONSOLE_INTERVAL]
+                needs_credentials = (
+                    user_input.get(CONF_UPDATE_CREDENTIALS)
+                    or host != entry.data[CONF_API_HOST]
+                    or self._auth_method != entry.data[CONF_AUTH_METHOD]
+                )
+                if not needs_credentials:
+                    credentials = {
+                        key: value
+                        for key, value in entry.data.items()
+                        if key
+                        not in (
+                            CONF_API_HOST,
+                            CONF_AUTH_METHOD,
+                            CONF_CONSOLE_INTERVAL,
+                        )
+                    }
+                    return self._async_finish_reconfigure(
+                        self._auth_method, credentials
+                    )
                 if self._auth_method == AUTH_JWT:
                     return await self.async_step_jwt_key()
                 return await self.async_step_api_key()
+        current_interval = entry.data.get(
+            CONF_CONSOLE_INTERVAL,
+            entry.options.get(CONF_CONSOLE_INTERVAL, DEFAULT_CONSOLE_UPDATE_INTERVAL),
+        )
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=vol.Schema(
@@ -519,6 +543,10 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
                     vol.Required(
                         CONF_AUTH_METHOD, default=entry.data[CONF_AUTH_METHOD]
                     ): AUTH_SELECTOR,
+                    vol.Required(
+                        CONF_CONSOLE_INTERVAL, default=current_interval
+                    ): INTERVAL_VALIDATOR,
+                    vol.Optional(CONF_UPDATE_CREDENTIALS, default=False): bool,
                 }
             ),
             errors=errors,
@@ -755,34 +783,6 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
             ),
             errors=errors,
             description_placeholders={"host": entry.data[CONF_API_HOST]},
-        )
-
-
-class HeWeatherOptionsFlow(OptionsFlow):
-    """Tune polling for an API Host.
-
-    Credentials and the API Host are changed through the reconfigure flow,
-    which also works while the entry cannot be set up.
-    """
-
-    async def async_step_init(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Ask for the console polling interval."""
-        if user_input is not None:
-            return self.async_create_entry(data=user_input)
-        current = self.config_entry.options.get(
-            CONF_CONSOLE_INTERVAL, DEFAULT_CONSOLE_UPDATE_INTERVAL
-        )
-        return self.async_show_form(
-            step_id="init",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(
-                        CONF_CONSOLE_INTERVAL, default=current
-                    ): INTERVAL_VALIDATOR
-                }
-            ),
         )
 
 

@@ -17,7 +17,7 @@ DOMAIN = "heweather"
 
 # Config entry versions
 VERSION = 2
-MINOR_VERSION = 4
+MINOR_VERSION = 5
 LEGACY_API_HOST = "devapi.qweather.com"
 
 # Config keys
@@ -41,6 +41,7 @@ CONF_LATITUDE = "latitude"
 CONF_LONGITUDE = "longitude"
 CONF_TRACKED_ENTITY = "tracked_entity"
 CONF_KEY_SOURCE = "key_source"
+CONF_UPDATE_CREDENTIALS = "update_credentials"
 CONF_PUBLIC_KEY = "public_key"
 
 KEY_SOURCE_EXISTING = "existing"

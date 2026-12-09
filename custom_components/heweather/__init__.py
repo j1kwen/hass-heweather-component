@@ -28,6 +28,7 @@ from .const import (
     CONF_API_HOST,
     CONF_API_KEY,
     CONF_AUTH_METHOD,
+    CONF_CONSOLE_INTERVAL,
     CONF_DISASTERLEVEL,
     CONF_DISASTERMSG,
     CONF_ID,
@@ -115,7 +116,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: HeWeatherConfigEntry) ->
 async def _async_update_listener(
     hass: HomeAssistant, entry: HeWeatherConfigEntry
 ) -> None:
-    """Reload the entry when the console polling options change."""
+    """Reload the entry when its settings change."""
     await hass.config_entries.async_reload(entry.entry_id)
 
 
@@ -241,6 +242,14 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         return True
 
     if entry.version == VERSION and entry.minor_version < MINOR_VERSION:
+        if CONF_CONSOLE_INTERVAL not in entry.data and (
+            option := entry.options.get(CONF_CONSOLE_INTERVAL)
+        ):
+            hass.config_entries.async_update_entry(
+                entry,
+                data={**dict(entry.data), CONF_CONSOLE_INTERVAL: option},
+                options={},
+            )
         client = _create_client(entry, hass)
         unresolved = False
         for subentry in list(entry.get_subentries_of_type(SUBENTRY_REGION)):

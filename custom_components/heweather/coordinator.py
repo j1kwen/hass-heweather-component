@@ -360,8 +360,9 @@ class ConsoleCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     ) -> None:
         """Initialize the console coordinator."""
         self.client = client
-        interval = entry.options.get(
-            CONF_CONSOLE_INTERVAL, DEFAULT_CONSOLE_UPDATE_INTERVAL
+        interval = entry.data.get(
+            CONF_CONSOLE_INTERVAL,
+            entry.options.get(CONF_CONSOLE_INTERVAL, DEFAULT_CONSOLE_UPDATE_INTERVAL),
         )
         super().__init__(
             hass,

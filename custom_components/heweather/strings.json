@@ -118,15 +118,19 @@
         }
       },
       "reconfigure": {
-        "title": "Change API Host",
-        "description": "Current API Host: {host}. Regions and their entities are kept.",
+        "title": "Settings",
+        "description": "Current API Host: {host}. Everything for this API Host is changed here.",
         "data": {
           "api_host": "API Host",
-          "auth_method": "Authentication method"
+          "auth_method": "Authentication method",
+          "console_update_interval": "Console polling interval (seconds)",
+          "update_credentials": "Update credentials"
         },
         "data_description": {
           "api_host": "For example abcxyz.qweatherapi.com, from Console > Settings",
-          "auth_method": "Credentials are requested for the selected method"
+          "auth_method": "Change the method or tick Update credentials to enter new credentials",
+          "console_update_interval": "Default 3600 s. Finance data is at least one hour old, so a shorter interval only costs more requests.",
+          "update_credentials": "Re-enter credentials even when the API Host and method stay the same"
         }
       },
       "jwt_key": {
@@ -164,20 +168,6 @@
       "already_configured": "This API Host and credential are already configured",
       "reauth_successful": "Authentication updated",
       "reconfigure_successful": "API Host updated"
-    }
-  },
-  "options": {
-    "step": {
-      "init": {
-        "title": "Polling",
-        "description": "Console finance data is only updated hourly. Change the API Host or credentials with Reconfigure.",
-        "data": {
-          "console_update_interval": "Console polling interval (seconds)"
-        },
-        "data_description": {
-          "console_update_interval": "Default 3600 s (1 hour). Data is at least one hour old, often more."
-        }
-      }
     }
   },
   "config_subentries": {
