@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 import logging
 import re
 from typing import Any
@@ -57,7 +58,7 @@ class RegionCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             hass,
             _LOGGER,
             name=f"{DOMAIN}_{region[CONF_LOCATION]}",
-            update_interval=None,
+            update_interval=timedelta(seconds=UPDATE_INTERVAL),
         )
 
     async def _async_update_data(self) -> dict[str, Any]:
@@ -140,7 +141,7 @@ class ConsoleCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             hass,
             _LOGGER,
             name=f"{DOMAIN}_console_{entry.entry_id}",
-            update_interval=None,
+            update_interval=timedelta(seconds=CONSOLE_UPDATE_INTERVAL),
         )
 
     async def _async_update_data(self) -> dict[str, Any]:

@@ -368,13 +368,26 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
     async def async_step_reauth(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Handle reauthentication without changing the API Host."""
+        """Handle reauthentication; allow switching the auth method."""
         entry = self._get_reauth_entry()
         self._api_input = {CONF_API_HOST: entry.data[CONF_API_HOST]}
-        self._auth_method = entry.data[CONF_AUTH_METHOD]
-        if self._auth_method == AUTH_JWT:
-            return await self.async_step_reauth_jwt(user_input)
-        return await self.async_step_reauth_api_key(user_input)
+        if user_input and CONF_AUTH_METHOD in user_input:
+            self._auth_method = user_input[CONF_AUTH_METHOD]
+            if self._auth_method == AUTH_JWT:
+                return await self.async_step_reauth_jwt()
+            return await self.async_step_reauth_api_key()
+        return self.async_show_form(
+            step_id="reauth",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_AUTH_METHOD,
+                        default=entry.data[CONF_AUTH_METHOD],
+                    ): vol.In(AUTH_METHODS)
+                }
+            ),
+            description_placeholders={"host": entry.data[CONF_API_HOST]},
+        )
 
     async def async_step_reauth_api_key(
         self, user_input: dict[str, Any] | None = None
@@ -391,7 +404,12 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
                 errors["base"] = error
             else:
                 return self.async_update_reload_and_abort(
-                    entry, data_updates={CONF_AUTH_METHOD: AUTH_API_KEY, **credentials}
+                    entry,
+                    data={
+                        CONF_API_HOST: entry.data[CONF_API_HOST],
+                        CONF_AUTH_METHOD: AUTH_API_KEY,
+                        **credentials,
+                    },
                 )
         return self.async_show_form(
             step_id="reauth_api_key",
@@ -418,7 +436,12 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
                     errors["base"] = error
                 else:
                     return self.async_update_reload_and_abort(
-                        entry, data_updates={CONF_AUTH_METHOD: AUTH_JWT, **credentials}
+                        entry,
+                        data={
+                            CONF_API_HOST: entry.data[CONF_API_HOST],
+                            CONF_AUTH_METHOD: AUTH_JWT,
+                            **credentials,
+                        },
                     )
         return self.async_show_form(
             step_id="reauth_jwt",

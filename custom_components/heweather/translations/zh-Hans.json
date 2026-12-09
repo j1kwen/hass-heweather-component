@@ -53,6 +53,13 @@
           "district": "区/县"
         }
       },
+      "reauth": {
+        "title": "认证方式",
+        "description": "API Host：{host}",
+        "data": {
+          "auth_method": "认证方式"
+        }
+      },
       "reauth_api_key": {
         "title": "更新 API KEY",
         "description": "API Host：{host}",

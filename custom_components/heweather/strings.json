@@ -53,6 +53,13 @@
           "district": "District"
         }
       },
+      "reauth": {
+        "title": "Authentication method",
+        "description": "API Host: {host}",
+        "data": {
+          "auth_method": "Authentication method"
+        }
+      },
       "reauth_api_key": {
         "title": "Update API KEY",
         "description": "API Host: {host}",
