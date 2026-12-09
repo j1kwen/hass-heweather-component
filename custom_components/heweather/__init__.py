@@ -18,6 +18,7 @@ from homeassistant.exceptions import (
 )
 
 from .api import (
+    HeWeatherAuthError,
     HeWeatherConnectionError,
     HeWeatherPermissionError,
     QWeatherClient,
@@ -37,6 +38,7 @@ from .const import (
     CONF_NAME,
     CONF_OPTIONS,
     CONF_UPDATE_INTERVAL,
+    CURRENT_LOCATION_ID,
     DEFAULT_UPDATE_INTERVAL,
     LEGACY_API_HOST,
     MINOR_VERSION,
@@ -45,6 +47,7 @@ from .const import (
 )
 from .coordinator import ConsoleCoordinator, RegionCoordinator
 from .helpers import client_from_data
+from .locations import async_coordinates
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -70,6 +73,8 @@ def _create_client(entry: ConfigEntry, hass: HomeAssistant) -> QWeatherClient:
 
 async def async_setup_entry(hass: HomeAssistant, entry: HeWeatherConfigEntry) -> bool:
     """Set up HeFeng Weather from a config entry."""
+    await _async_ensure_coordinates(hass, entry)
+
     client = _create_client(entry, hass)
 
     regions: dict[str, RegionCoordinator] = {}
@@ -116,21 +121,73 @@ async def async_unload_entry(hass: HomeAssistant, entry: HeWeatherConfigEntry) -
 
 
 async def _async_add_coordinates(
-    client: QWeatherClient, region: dict
-) -> dict[str, Any]:
-    """Resolve a stored Location ID to coordinates with GeoAPI."""
+    hass: HomeAssistant, client: QWeatherClient, region: dict[str, Any]
+) -> tuple[dict[str, Any], bool]:
+    """Resolve a stored Location ID to coordinates.
+
+    Coordinates come from the LocationList city list, which already ships
+    latitude and longitude for every entry. GeoAPI is only a fallback for the
+    rare Location ID the list does not contain, because GeoAPI is not served on
+    the legacy public API Host.
+    """
     location = region.get(CONF_LOCATION)
+    coordinates = await async_coordinates(hass, location)
+    if coordinates:
+        return {
+            **region,
+            CONF_LATITUDE: coordinates[0],
+            CONF_LONGITUDE: coordinates[1],
+        }, True
+
     try:
         geo = await client.async_geo_lookup(str(location))
-    except (HeWeatherConnectionError, HeWeatherPermissionError, ValueError) as err:
-        raise ConfigEntryError(
-            f"Could not resolve GeoAPI coordinates for {location}: {err}"
-        ) from err
+    except (
+        HeWeatherAuthError,
+        HeWeatherConnectionError,
+        HeWeatherPermissionError,
+        ValueError,
+        KeyError,
+    ) as err:
+        _LOGGER.warning("Could not resolve coordinates for %s: %s", location, err)
+        return region, False
+
     return {
         **region,
         CONF_LATITUDE: geo["lat"],
         CONF_LONGITUDE: geo["lon"],
-    }
+    }, True
+
+
+async def _async_ensure_coordinates(
+    hass: HomeAssistant, entry: ConfigEntry
+) -> None:
+    """Fill in coordinates missing from fixed-city regions."""
+    missing: list[str] = []
+    for subentry in entry.get_subentries_of_type(SUBENTRY_REGION):
+        data = dict(subentry.data)
+        if data.get(CONF_LATITUDE) and data.get(CONF_LONGITUDE):
+            continue
+        if data.get(CONF_TRACKED_ENTITY):
+            continue
+        if data.get(CONF_LOCATION) == CURRENT_LOCATION_ID:
+            continue
+        coordinates = await async_coordinates(hass, data.get(CONF_LOCATION))
+        if coordinates:
+            hass.config_entries.async_update_subentry(
+                entry,
+                subentry,
+                data={
+                    **data,
+                    CONF_LATITUDE: coordinates[0],
+                    CONF_LONGITUDE: coordinates[1],
+                },
+            )
+            continue
+        missing.append(str(data.get(CONF_LOCATION)))
+    if missing:
+        raise ConfigEntryNotReady(
+            f"Missing coordinates for {', '.join(missing)}; will retry"
+        )
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -155,8 +212,8 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             CONF_LOCATION_NAME: old.get(CONF_LOCATION_NAME),
             CONF_UPDATE_INTERVAL: DEFAULT_UPDATE_INTERVAL,
         }
-        region_data = await _async_add_coordinates(
-            client_from_data(hass, new_data), region_data
+        region_data, _resolved = await _async_add_coordinates(
+            hass, client_from_data(hass, new_data), region_data
         )
         hass.config_entries.async_update_entry(
             entry,
@@ -179,14 +236,23 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     if entry.version == VERSION and entry.minor_version < MINOR_VERSION:
         client = _create_client(entry, hass)
+        unresolved = False
         for subentry in list(entry.get_subentries_of_type(SUBENTRY_REGION)):
             data = dict(subentry.data)
             if CONF_LATITUDE in data or CONF_LONGITUDE in data:
                 continue
             if not data.get(CONF_LOCATION):
                 continue
-            data = await _async_add_coordinates(client, data)
+            data, resolved = await _async_add_coordinates(hass, client, data)
+            if not resolved:
+                unresolved = True
+                continue
             hass.config_entries.async_update_subentry(entry, subentry, data=data)
+        if unresolved:
+            _LOGGER.warning(
+                "Some regions still lack coordinates, retrying on next start"
+            )
+            return True
         hass.config_entries.async_update_entry(entry, minor_version=MINOR_VERSION)
         _LOGGER.info("Migrated HeFeng Weather regions to v1 APIs")
     return True

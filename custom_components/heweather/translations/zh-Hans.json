@@ -109,7 +109,8 @@
       "invalid_private_key": "请粘贴有效的 Ed25519 PEM 私钥",
       "region_already_configured": "该地区已在 Home Assistant 中配置",
       "no_coordinates": "所选实体没有位置坐标",
-      "geo_lookup_failed": "GeoAPI 无法解析该地区"
+      "geo_lookup_failed": "GeoAPI 无法解析该地区",
+      "location_list_failed": "城市列表下载失败，请检查网络后重试"
     },
     "abort": {
       "already_configured": "该 API Host 与凭据已配置",
@@ -202,7 +203,8 @@
       "error": {
         "region_already_configured": "该地区已在 Home Assistant 中配置",
         "no_coordinates": "所选实体没有位置坐标",
-        "geo_lookup_failed": "GeoAPI 无法解析该地区"
+        "geo_lookup_failed": "GeoAPI 无法解析该地区",
+        "location_list_failed": "城市列表下载失败，请检查网络后重试"
       },
       "abort": {
         "reconfigure_successful": "区域设置已更新"

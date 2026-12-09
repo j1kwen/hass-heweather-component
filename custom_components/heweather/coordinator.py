@@ -78,10 +78,13 @@ class RegionCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if len(parts) != 2 or _num(parts[0]) is None or _num(parts[1]) is None:
                 raise UpdateFailed(f"Invalid coordinates for {tracked}: {resolved}")
             return f"{float(parts[0]):.2f}", f"{float(parts[1]):.2f}"
-        return (
-            self.region[CONF_LATITUDE],
-            self.region[CONF_LONGITUDE],
-        )
+        latitude = self.region.get(CONF_LATITUDE)
+        longitude = self.region.get(CONF_LONGITUDE)
+        if not latitude or not longitude:
+            raise UpdateFailed(
+                f"No coordinates stored for region {self.region.get(CONF_LOCATION)}"
+            )
+        return latitude, longitude
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch and parse v1 data for this location."""

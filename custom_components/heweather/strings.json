@@ -109,7 +109,8 @@
       "invalid_private_key": "Paste a valid Ed25519 PEM private key",
       "region_already_configured": "This region is already configured in Home Assistant",
       "no_coordinates": "The selected entity has no location coordinates",
-      "geo_lookup_failed": "Could not resolve this location with GeoAPI"
+      "geo_lookup_failed": "Could not resolve this location with GeoAPI",
+      "location_list_failed": "Could not download the city list, check your network and try again"
     },
     "abort": {
       "already_configured": "This API Host and credential are already configured",
@@ -202,7 +203,8 @@
       "error": {
         "region_already_configured": "This region is already configured in Home Assistant",
         "no_coordinates": "The selected entity has no location coordinates",
-        "geo_lookup_failed": "Could not resolve this location with GeoAPI"
+        "geo_lookup_failed": "Could not resolve this location with GeoAPI",
+        "location_list_failed": "Could not download the city list, check your network and try again"
       },
       "abort": {
         "reconfigure_successful": "Region settings updated"

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import csv
-import io
+import asyncio
 from typing import Any
 
+import aiohttp
 import voluptuous as vol
 
 from homeassistant.config_entries import (
@@ -72,11 +72,7 @@ from .helpers import (
     validate_api_host,
     validate_private_key,
 )
-
-LOCATION_URL = (
-    "https://raw.githubusercontent.com/qwd/LocationList/master/"
-    "China-City-List-latest.csv"
-)
+from .locations import async_coordinates, async_load_locations, dict_map, handle_node
 
 INTERVAL_VALIDATOR = vol.All(
     vol.Coerce(int), vol.Range(min=MIN_UPDATE_INTERVAL, max=86400)
@@ -109,42 +105,12 @@ def _has_coordinates(hass, entity_id: str) -> bool:
 
 def _handle_node(dic: dict, *args: str) -> tuple[Any, str]:
     """Walk or create the nested province/city/district structure."""
-    paths, names = args[:3], args[3:]
-    node, name = dic, ""
-    for index in range(length := len(paths)):
-        if names:
-            node.setdefault(
-                paths[index],
-                {
-                    "name": names[index],
-                    "c": {} if index < length - 1 else names[length],
-                },
-            )
-        node, name = node[paths[index]]["c"], node[paths[index]]["name"]
-    return node, name
+    return handle_node(dic, *args)
 
 
 def _get_dict_map(dic: dict, value: str = "name") -> dict[str, str]:
     """Return a mapping of id -> display name."""
-    return {
-        key: item.get(value, "")
-        for key, item in dic.items()
-        if isinstance(item, dict)
-    }
-
-
-async def _async_get_location_data(hass) -> dict:
-    """Download and parse the city list from qwd/LocationList."""
-    session = async_get_clientsession(hass)
-    async with session.get(LOCATION_URL) as response:
-        response.raise_for_status()
-        text = await response.text()
-    result: dict = {}
-    for row in csv.reader(io.StringIO(text)):
-        if len(row) < 10 or not (province := row[6]) or province == "Adm1_Name_EN":
-            continue
-        _handle_node(result, province, row[8], row[1], row[7], row[9], row[2], row[0])
-    return result
+    return dict_map(dic, value)
 
 
 def _credentials_from_input(
@@ -207,17 +173,25 @@ class RegionFlowMixin:
 
     async def async_step_region(self, user_input=None):
         """Choose between a fixed city and the current location."""
+        errors: dict[str, str] = {}
         if user_input is not None:
             if user_input["mode"] == "current_location":
                 return await self.async_step_current_location()
-            self._location_data = await _async_get_location_data(self.hass)
-            self._region_input = {}
-            return await self.async_step_province()
+            try:
+                self._location_data = (
+                    await async_load_locations(self.hass)
+                ).tree
+            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+                errors["base"] = "location_list_failed"
+            else:
+                self._region_input = {}
+                return await self.async_step_province()
         return self.async_show_form(
             step_id="region",
             data_schema=vol.Schema(
                 {vol.Required("mode", default="city"): vol.In(LOCATION_MODES)}
             ),
+            errors=errors,
         )
 
     async def async_step_current_location(self, user_input=None):
@@ -313,19 +287,24 @@ class RegionFlowMixin:
                 },
             )
 
-        try:
-            geo = await self._client.async_geo_lookup(location)
-        except (HeWeatherConnectionError, HeWeatherPermissionError, ValueError):
-            return self.async_show_form(
-                step_id="district",
-                data_schema=vol.Schema(
-                    {vol.Required("district"): vol.In(_get_dict_map(district_data))}
-                ),
-                errors={"base": "geo_lookup_failed"},
-                description_placeholders={
-                    "tip": f"{self._region_input['province_name']}-{city_name}"
-                },
-            )
+        coordinates = await async_coordinates(self.hass, location)
+        if coordinates is None:
+            try:
+                geo = await self._client.async_geo_lookup(location)
+            except (HeWeatherConnectionError, HeWeatherPermissionError, ValueError):
+                return self.async_show_form(
+                    step_id="district",
+                    data_schema=vol.Schema(
+                        {vol.Required("district"): vol.In(_get_dict_map(district_data))}
+                    ),
+                    errors={"base": "geo_lookup_failed"},
+                    description_placeholders={
+                        "tip": f"{self._region_input['province_name']}-{city_name}"
+                    },
+                )
+            latitude, longitude = geo["lat"], geo["lon"]
+        else:
+            latitude, longitude = coordinates
 
         self._region_input.update(
             {
@@ -335,8 +314,8 @@ class RegionFlowMixin:
                 CONF_LOCATION_NAME: (
                     f"{self._region_input['province_name']}-{city_name}-{district_name}"
                 ),
-                CONF_LATITUDE: geo["lat"],
-                CONF_LONGITUDE: geo["lon"],
+                CONF_LATITUDE: latitude,
+                CONF_LONGITUDE: longitude,
             }
         )
         return await self._async_finish_region()
