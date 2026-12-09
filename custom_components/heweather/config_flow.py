@@ -231,18 +231,31 @@ def _credential_id(auth_method: str, credentials: dict[str, Any]) -> str:
     return credentials[CONF_API_KEY]
 
 
-def _region_settings_schema() -> dict:
-    """Return the shared region settings fields."""
+REGION_SETTING_KEYS = (
+    CONF_OPTIONS,
+    CONF_DISASTERLEVEL,
+    CONF_DISASTERMSG,
+    CONF_UPDATE_INTERVAL,
+)
+
+
+def _region_settings_schema(values: dict[str, Any] | None = None) -> dict:
+    """Return the shared region settings fields, keeping submitted values."""
+    values = values or {}
     return {
         vol.Required(
-            CONF_OPTIONS, default=list(DEFAULT_OPTIONS)
+            CONF_OPTIONS, default=values.get(CONF_OPTIONS, list(DEFAULT_OPTIONS))
         ): SENSOR_SELECTOR,
         vol.Required(
-            CONF_DISASTERLEVEL, default=DEFAULT_DISASTER_LEVEL
+            CONF_DISASTERLEVEL,
+            default=values.get(CONF_DISASTERLEVEL, DEFAULT_DISASTER_LEVEL),
         ): DISASTER_LEVEL_SELECTOR,
-        vol.Required(CONF_DISASTERMSG, default="allmsg"): DISASTER_MSG_SELECTOR,
         vol.Required(
-            CONF_UPDATE_INTERVAL, default=DEFAULT_UPDATE_INTERVAL
+            CONF_DISASTERMSG, default=values.get(CONF_DISASTERMSG, "allmsg")
+        ): DISASTER_MSG_SELECTOR,
+        vol.Required(
+            CONF_UPDATE_INTERVAL,
+            default=values.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL),
         ): INTERVAL_VALIDATOR,
     }
 
@@ -304,17 +317,16 @@ class RegionFlowMixin:
         )
 
     async def async_step_province(self, user_input=None):
-        """Select a province and region options."""
+        """Select a province."""
         user_input = user_input or {}
         if CONF_LOCATION in user_input:
             self._region_input.update(user_input)
             return await self.async_step_city()
-        schema = {
-            vol.Required(CONF_LOCATION): vol.In(_get_dict_map(self._location_data)),
-            **_region_settings_schema(),
-        }
         return self.async_show_form(
-            step_id="province", data_schema=vol.Schema(schema)
+            step_id="province",
+            data_schema=vol.Schema(
+                {vol.Required(CONF_LOCATION): vol.In(_get_dict_map(self._location_data))}
+            ),
         )
 
     async def async_step_city(self, user_input=None):
@@ -334,6 +346,29 @@ class RegionFlowMixin:
             description_placeholders={"tip": province_name},
         )
 
+    def _district_form(
+        self,
+        district_data: dict,
+        tip: str,
+        selected: str | None = None,
+        errors: dict[str, str] | None = None,
+    ):
+        """Render the district selector together with the region settings."""
+        districts = _get_dict_map(district_data)
+        district_field = (
+            {vol.Required("district", default=selected): vol.In(districts)}
+            if selected
+            else {vol.Required("district"): vol.In(districts)}
+        )
+        return self.async_show_form(
+            step_id="district",
+            data_schema=vol.Schema(
+                {**district_field, **_region_settings_schema(self._region_input)}
+            ),
+            errors=errors,
+            description_placeholders={"tip": tip},
+        )
+
     async def async_step_district(self, user_input=None):
         """Select a district, resolve coordinates and finish configuration."""
         user_input = user_input or {}
@@ -342,32 +377,24 @@ class RegionFlowMixin:
         if not city:
             return await self.async_step_city()
         district_data, city_name = _handle_node(self._location_data, province, city)
+        tip = f"{self._region_input['province_name']}-{city_name}"
         if "district" not in user_input:
-            return self.async_show_form(
-                step_id="district",
-                data_schema=vol.Schema(
-                    {vol.Required("district"): vol.In(_get_dict_map(district_data))}
-                ),
-                description_placeholders={
-                    "tip": f"{self._region_input['province_name']}-{city_name}"
-                },
-            )
+            return self._district_form(district_data, tip)
 
+        self._region_input.update(
+            {key: user_input[key] for key in REGION_SETTING_KEYS if key in user_input}
+        )
         location_data, district_name = _handle_node(
             self._location_data, province, city, user_input["district"]
         )
         location = str(location_data)
         prefix = region_prefix({CONF_ID: f"{user_input['district']}_{city}".lower()})
         if region_conflict(self.hass, location, prefix):
-            return self.async_show_form(
-                step_id="district",
-                data_schema=vol.Schema(
-                    {vol.Required("district"): vol.In(_get_dict_map(district_data))}
-                ),
-                errors={"base": "region_already_configured"},
-                description_placeholders={
-                    "tip": f"{self._region_input['province_name']}-{city_name}"
-                },
+            return self._district_form(
+                district_data,
+                tip,
+                user_input["district"],
+                {"base": "region_already_configured"},
             )
 
         coordinates = await async_coordinates(self.hass, location)
@@ -375,15 +402,11 @@ class RegionFlowMixin:
             try:
                 geo = await self._client.async_geo_lookup(location)
             except (HeWeatherConnectionError, HeWeatherPermissionError, ValueError):
-                return self.async_show_form(
-                    step_id="district",
-                    data_schema=vol.Schema(
-                        {vol.Required("district"): vol.In(_get_dict_map(district_data))}
-                    ),
-                    errors={"base": "geo_lookup_failed"},
-                    description_placeholders={
-                        "tip": f"{self._region_input['province_name']}-{city_name}"
-                    },
+                return self._district_form(
+                    district_data,
+                    tip,
+                    user_input["district"],
+                    {"base": "geo_lookup_failed"},
                 )
             latitude, longitude = geo["lat"], geo["lon"]
         else:

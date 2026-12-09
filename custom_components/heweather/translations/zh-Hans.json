@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "API Host",
-        "description": "API Host 添加后不可修改，推荐使用 JWT 认证。",
+        "description": "填写和风天气账号的 API Host 与认证方式，两者都可以在[和风天气控制台](https://console.qweather.com)查看（设置页与项目管理 > 凭据）。",
         "data": {
           "api_host": "API Host",
           "auth_method": "认证方式"
@@ -18,6 +18,10 @@
         "title": "API KEY",
         "data": {
           "api_key": "API key"
+        },
+        "description": "在[和风天气控制台](https://console.qweather.com)创建 API KEY 凭据。安全性低于 JWT，官方已宣布 2027 年起限制每日请求量。",
+        "data_description": {
+          "api_key": "控制台凭据页面显示的 Key"
         }
       },
       "jwt": {
@@ -43,7 +47,8 @@
         },
         "data_description": {
           "mode": "从列表中选择城市，或跟随某个设备／人员的位置"
-        }
+        },
+        "description": "从列表中选择城市，或跟随某个设备／人员的位置。"
       },
       "current_location": {
         "title": "使用当前位置",
@@ -66,31 +71,39 @@
       "province": {
         "title": "选择省份",
         "data": {
-          "location": "省份",
-          "options": "启用的类型",
-          "disasterlevel": "自然灾害级别",
-          "disastermsg": "灾害预警信息",
-          "update_interval": "轮询间隔（秒）"
+          "location": "省份"
         },
         "data_description": {
-          "update_interval": "最小 180 秒，默认 600 秒（10 分钟）。设为 180 秒时，单个区域每月约 43,200 次请求，几乎占满全部免费额度。",
-          "options": "该区域要创建的传感器；新增选择会在配置重载后生效",
-          "disasterlevel": "只显示该严重程度及以上的预警",
-          "disastermsg": "灾害预警实体中写入多少预警内容"
-        }
+          "location": "该区域所在的省份"
+        },
+        "description": "选择省份，随后再选城市、区县和传感器选项。"
       },
       "city": {
         "title": "选择城市",
         "description": "已选：{tip}",
         "data": {
           "city": "城市"
+        },
+        "data_description": {
+          "city": "所选省份下的城市"
         }
       },
       "district": {
         "title": "选择地区",
-        "description": "已选：{tip}",
+        "description": "选择区县，并设置要创建的传感器和预警行为。",
         "data": {
-          "district": "区/县"
+          "district": "区县",
+          "options": "启用的类型",
+          "disasterlevel": "自然灾害级别",
+          "disastermsg": "灾害预警信息",
+          "update_interval": "轮询间隔（秒）"
+        },
+        "data_description": {
+          "district": "所选城市下的区县",
+          "options": "该区域要创建的传感器；新增选择会在配置重载后生效",
+          "disasterlevel": "只显示该严重程度及以上的预警",
+          "disastermsg": "灾害预警实体中写入多少预警内容",
+          "update_interval": "最小 180 秒，默认 600 秒。180 秒时单个区域约 43,200 次/月。"
         }
       },
       "reauth": {
@@ -98,6 +111,9 @@
         "description": "API Host：{host}",
         "data": {
           "auth_method": "认证方式"
+        },
+        "data_description": {
+          "auth_method": "在 JWT 和 API KEY 之间切换，下一步会要求填写对应的凭据"
         }
       },
       "reauth_api_key": {
@@ -105,6 +121,9 @@
         "description": "API Host：{host}",
         "data": {
           "api_key": "API key"
+        },
+        "data_description": {
+          "api_key": "控制台凭据页面显示的 Key"
         }
       },
       "reauth_jwt": {
@@ -115,11 +134,17 @@
           "developer_id": "开发者 ID（iss）",
           "project_id": "项目 ID（sub）",
           "private_key": "Ed25519 私钥（PEM）"
+        },
+        "data_description": {
+          "key_id": "控制台中该凭据旁边显示的 ID",
+          "developer_id": "控制台 → 设置中，以 Q 开头",
+          "project_id": "凭据所属项目的 ID",
+          "private_key": "粘贴 PEM 内容，只保存在 Home Assistant 本地"
         }
       },
       "reconfigure": {
         "title": "设置",
-        "description": "当前 API Host：{host}。该 API Host 的所有设置都在这里修改。",
+        "description": "当前 API Host：{host}。该 API Host 的所有设置都在这里修改，API Host 与凭据可在[和风天气控制台](https://console.qweather.com)查看。",
         "data": {
           "api_host": "API Host",
           "auth_method": "认证方式",
@@ -185,7 +210,8 @@
           },
           "data_description": {
             "mode": "从列表中选择城市，或跟随某个设备／人员的位置"
-          }
+          },
+          "description": "从列表中选择城市，或跟随某个设备／人员的位置。"
         },
         "current_location": {
           "title": "使用当前位置",
@@ -208,35 +234,44 @@
         "province": {
           "title": "选择省份",
           "data": {
-            "location": "省份",
-            "options": "启用的类型",
-            "disasterlevel": "自然灾害级别",
-            "disastermsg": "灾害预警信息",
-            "update_interval": "轮询间隔（秒）"
+            "location": "省份"
           },
           "data_description": {
-            "update_interval": "最小 180 秒，默认 600 秒（10 分钟）。设为 180 秒时，单个区域每月约 43,200 次请求，几乎占满全部免费额度。",
-            "options": "该区域要创建的传感器；新增选择会在配置重载后生效",
-            "disasterlevel": "只显示该严重程度及以上的预警",
-            "disastermsg": "灾害预警实体中写入多少预警内容"
-          }
+            "location": "该区域所在的省份"
+          },
+          "description": "选择省份，随后再选城市、区县和传感器选项。"
         },
         "city": {
           "title": "选择城市",
           "description": "已选：{tip}",
           "data": {
             "city": "城市"
+          },
+          "data_description": {
+            "city": "所选省份下的城市"
           }
         },
         "district": {
           "title": "选择地区",
-          "description": "已选：{tip}",
+          "description": "选择区县，并设置要创建的传感器和预警行为。",
           "data": {
-            "district": "区/县"
+            "district": "区县",
+            "options": "启用的类型",
+            "disasterlevel": "自然灾害级别",
+            "disastermsg": "灾害预警信息",
+            "update_interval": "轮询间隔（秒）"
+          },
+          "data_description": {
+            "district": "所选城市下的区县",
+            "options": "该区域要创建的传感器；新增选择会在配置重载后生效",
+            "disasterlevel": "只显示该严重程度及以上的预警",
+            "disastermsg": "灾害预警实体中写入多少预警内容",
+            "update_interval": "最小 180 秒，默认 600 秒。180 秒时单个区域约 43,200 次/月。"
           }
         },
         "reconfigure": {
-          "title": "修改区域设置",
+          "title": "区域设置",
+          "description": "设置该区域创建哪些传感器，以及预警和轮询的行为。位置本身不在这里修改。",
           "data": {
             "tracked_entity": "要跟踪的设备或人员",
             "options": "启用的类型",
@@ -245,11 +280,11 @@
             "update_interval": "轮询间隔（秒）"
           },
           "data_description": {
-            "update_interval": "最小 180 秒，默认 600 秒（10 分钟）。设为 180 秒时，单个区域每月约 43,200 次请求，几乎占满全部免费额度。",
+            "tracked_entity": "每次刷新都从该实体读取坐标",
             "options": "该区域要创建的传感器；新增选择会在配置重载后生效",
             "disasterlevel": "只显示该严重程度及以上的预警",
             "disastermsg": "灾害预警实体中写入多少预警内容",
-            "tracked_entity": "每次刷新都从该实体读取坐标"
+            "update_interval": "最小 180 秒，默认 600 秒。180 秒时单个区域约 43,200 次/月。"
           }
         }
       },

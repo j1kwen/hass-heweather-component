@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "API Host",
-        "description": "The API Host cannot be changed after setup. JWT is recommended.",
+        "description": "Enter the API Host of your QWeather account and how to authenticate. Both are available in the [QWeather console](https://console.qweather.com) (Settings, and Project > Credentials).",
         "data": {
           "api_host": "API Host",
           "auth_method": "Authentication method"
@@ -18,6 +18,10 @@
         "title": "API KEY",
         "data": {
           "api_key": "API key"
+        },
+        "description": "Create an API KEY credential in the [QWeather console](https://console.qweather.com). API KEY is less secure than JWT and will be rate limited from 2027.",
+        "data_description": {
+          "api_key": "The key shown on the credential page in the console"
         }
       },
       "jwt": {
@@ -43,7 +47,8 @@
         },
         "data_description": {
           "mode": "Pick a city from the list, or follow the location of a device or person"
-        }
+        },
+        "description": "Pick a city from the list, or follow a device or person."
       },
       "current_location": {
         "title": "Use current location",
@@ -66,31 +71,39 @@
       "province": {
         "title": "Select a province",
         "data": {
-          "location": "Province",
-          "options": "Enabled sensors",
-          "disasterlevel": "Warning level",
-          "disastermsg": "Warning details",
-          "update_interval": "Update interval (seconds)"
+          "location": "Province"
         },
         "data_description": {
-          "update_interval": "Minimum 180 s, default 600 s (10 min). At 180 s one region uses about 43,200 requests/month, nearly the entire free quota.",
-          "options": "Sensors created for this region; new selections take effect the next time the entry reloads",
-          "disasterlevel": "Only alerts at or above this severity are exposed",
-          "disastermsg": "How much of each alert is written into the alert sensor state"
-        }
+          "location": "Province of the region"
+        },
+        "description": "Pick the province. City, district and sensor options follow."
       },
       "city": {
         "title": "Select a city",
         "description": "Selected: {tip}",
         "data": {
           "city": "City"
+        },
+        "data_description": {
+          "city": "Cities under the selected province"
         }
       },
       "district": {
         "title": "Select a district",
-        "description": "Selected: {tip}",
+        "description": "Pick the district, then choose which sensors to create and how alerts behave.",
         "data": {
-          "district": "District"
+          "district": "District",
+          "options": "Enabled sensors",
+          "disasterlevel": "Warning level",
+          "disastermsg": "Warning details",
+          "update_interval": "Update interval (seconds)"
+        },
+        "data_description": {
+          "district": "Districts under the selected city",
+          "options": "Sensors created for this region; new selections take effect the next time the entry reloads",
+          "disasterlevel": "Only alerts at or above this severity are exposed",
+          "disastermsg": "How much of each alert is written into the alert sensor state",
+          "update_interval": "Minimum 180 s, default 600 s. At 180 s one region uses about 43,200 requests/month."
         }
       },
       "reauth": {
@@ -98,6 +111,9 @@
         "description": "API Host: {host}",
         "data": {
           "auth_method": "Authentication method"
+        },
+        "data_description": {
+          "auth_method": "Switch between JWT and API KEY; the matching credentials are requested in the next step"
         }
       },
       "reauth_api_key": {
@@ -105,6 +121,9 @@
         "description": "API Host: {host}",
         "data": {
           "api_key": "API key"
+        },
+        "data_description": {
+          "api_key": "The key shown on the credential page in the console"
         }
       },
       "reauth_jwt": {
@@ -115,11 +134,17 @@
           "developer_id": "Developer ID (iss)",
           "project_id": "Project ID (sub)",
           "private_key": "Ed25519 private key (PEM)"
+        },
+        "data_description": {
+          "key_id": "Shown next to the credential in the console",
+          "developer_id": "Console > Settings, starts with Q",
+          "project_id": "Project ID of the project that owns the credential",
+          "private_key": "Paste the PEM content; it never leaves Home Assistant"
         }
       },
       "reconfigure": {
         "title": "Settings",
-        "description": "Current API Host: {host}. Everything for this API Host is changed here.",
+        "description": "Current API Host: {host}. All settings for this API Host are changed here. API Host and credentials are available in the [QWeather console](https://console.qweather.com).",
         "data": {
           "api_host": "API Host",
           "auth_method": "Authentication method",
@@ -185,7 +210,8 @@
           },
           "data_description": {
             "mode": "Pick a city from the list, or follow the location of a device or person"
-          }
+          },
+          "description": "Pick a city from the list, or follow a device or person."
         },
         "current_location": {
           "title": "Use current location",
@@ -208,35 +234,44 @@
         "province": {
           "title": "Select a province",
           "data": {
-            "location": "Province",
-            "options": "Enabled sensors",
-            "disasterlevel": "Warning level",
-            "disastermsg": "Warning details",
-            "update_interval": "Update interval (seconds)"
+            "location": "Province"
           },
           "data_description": {
-            "update_interval": "Minimum 180 s, default 600 s (10 min). At 180 s one region uses about 43,200 requests/month, nearly the entire free quota.",
-            "options": "Sensors created for this region; new selections take effect the next time the entry reloads",
-            "disasterlevel": "Only alerts at or above this severity are exposed",
-            "disastermsg": "How much of each alert is written into the alert sensor state"
-          }
+            "location": "Province of the region"
+          },
+          "description": "Pick the province. City, district and sensor options follow."
         },
         "city": {
           "title": "Select a city",
           "description": "Selected: {tip}",
           "data": {
             "city": "City"
+          },
+          "data_description": {
+            "city": "Cities under the selected province"
           }
         },
         "district": {
           "title": "Select a district",
-          "description": "Selected: {tip}",
+          "description": "Pick the district, then choose which sensors to create and how alerts behave.",
           "data": {
-            "district": "District"
+            "district": "District",
+            "options": "Enabled sensors",
+            "disasterlevel": "Warning level",
+            "disastermsg": "Warning details",
+            "update_interval": "Update interval (seconds)"
+          },
+          "data_description": {
+            "district": "Districts under the selected city",
+            "options": "Sensors created for this region; new selections take effect the next time the entry reloads",
+            "disasterlevel": "Only alerts at or above this severity are exposed",
+            "disastermsg": "How much of each alert is written into the alert sensor state",
+            "update_interval": "Minimum 180 s, default 600 s. At 180 s one region uses about 43,200 requests/month."
           }
         },
         "reconfigure": {
-          "title": "Change region settings",
+          "title": "Region settings",
+          "description": "Choose which sensors this region creates and how alerts and polling behave. The location itself cannot be changed here.",
           "data": {
             "tracked_entity": "Device or person to track",
             "options": "Enabled sensors",
@@ -245,11 +280,11 @@
             "update_interval": "Update interval (seconds)"
           },
           "data_description": {
-            "update_interval": "Minimum 180 s, default 600 s (10 min). At 180 s one region uses about 43,200 requests/month, nearly the entire free quota.",
+            "tracked_entity": "Coordinates are read from this entity on every update",
             "options": "Sensors created for this region; new selections take effect the next time the entry reloads",
             "disasterlevel": "Only alerts at or above this severity are exposed",
             "disastermsg": "How much of each alert is written into the alert sensor state",
-            "tracked_entity": "Coordinates are read from this entity on every update"
+            "update_interval": "Minimum 180 s, default 600 s. At 180 s one region uses about 43,200 requests/month."
           }
         }
       },
