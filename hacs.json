@@ -2,5 +2,5 @@
   "name": "HeFeng Weather (和风天气)",
   "render_readme": true,
   "country": "CN",
-  "homeassistant": "2022.2.0"
+  "homeassistant": "2025.3.0"
 }
