@@ -2,22 +2,41 @@
   "config": {
     "flow_title": "HeFeng Weather",
     "step": {
-      "api": {
-        "title": "API settings",
-        "description": "Set up the API key, warning level, sensors and province.",
+      "user": {
+        "title": "API Host",
+        "description": "The API Host cannot be changed after setup. JWT is recommended.",
         "data": {
-          "api_key": "API key",
-          "options": "Enabled sensors",
-          "disasterlevel": "Warning level",
-          "disastermsg": "Warning details",
-          "province": "Province"
+          "api_host": "API Host",
+          "auth_method": "Authentication method"
         },
         "data_description": {
-          "api_key": "The API key created in the QWeather console",
-          "options": "Weather data types to expose as sensors",
-          "disasterlevel": "Minimum warning level to include",
-          "disastermsg": "How much of the warning text to keep",
-          "province": "Province, municipality or autonomous region"
+          "api_host": "For example abcxyz.qweatherapi.com, from Console > Settings",
+          "auth_method": "JWT is recommended; API KEY has daily request limits"
+        }
+      },
+      "api_key": {
+        "title": "API KEY",
+        "data": {
+          "api_key": "API key"
+        }
+      },
+      "jwt": {
+        "title": "JWT credential",
+        "description": "Create an Ed25519 credential in the QWeather console and paste its private key here.",
+        "data": {
+          "key_id": "Credential ID (kid)",
+          "developer_id": "Developer ID (iss)",
+          "project_id": "Project ID (sub)",
+          "private_key": "Ed25519 private key (PEM)"
+        }
+      },
+      "province": {
+        "title": "Select a province",
+        "data": {
+          "location": "Province",
+          "options": "Enabled sensors",
+          "disasterlevel": "Warning level",
+          "disastermsg": "Warning details"
         }
       },
       "city": {
@@ -25,9 +44,6 @@
         "description": "Selected: {tip}",
         "data": {
           "city": "City"
-        },
-        "data_description": {
-          "city": "City you want to monitor"
         }
       },
       "district": {
@@ -35,45 +51,84 @@
         "description": "Selected: {tip}",
         "data": {
           "district": "District"
-        },
-        "data_description": {
-          "district": "District or county you want to monitor"
+        }
+      },
+      "reauth_api_key": {
+        "title": "Update API KEY",
+        "description": "API Host: {host}",
+        "data": {
+          "api_key": "API key"
+        }
+      },
+      "reauth_jwt": {
+        "title": "Update JWT credential",
+        "description": "API Host: {host}",
+        "data": {
+          "key_id": "Credential ID (kid)",
+          "developer_id": "Developer ID (iss)",
+          "project_id": "Project ID (sub)",
+          "private_key": "Ed25519 private key (PEM)"
         }
       }
+    },
+    "error": {
+      "invalid_api_host": "Enter a bare hostname, not a URL",
+      "invalid_auth": "Credentials rejected",
+      "cannot_connect": "Cannot connect to QWeather",
+      "invalid_private_key": "Paste a valid Ed25519 PEM private key",
+      "region_already_configured": "This region is already configured in Home Assistant"
     },
     "abort": {
-      "already_configured": "This location is already configured"
-    },
-    "error": {
-      "api_key_error": "The API key is not valid",
-      "unknown_error": "Unknown error",
-      "options_not_selected": "Select at least one data type"
+      "already_configured": "This API Host and credential are already configured",
+      "reauth_successful": "Authentication updated"
     }
   },
-  "options": {
-    "flow_title": "HeFeng Weather",
-    "step": {
-      "api": {
-        "title": "API settings",
-        "description": "Current location: {tip}",
-        "data": {
-          "api_key": "API key",
-          "options": "Enabled sensors",
-          "disasterlevel": "Warning level",
-          "disastermsg": "Warning details"
+  "config_subentries": {
+    "region": {
+      "entry_type": "Region",
+      "initiate_flow": {
+        "user": "Add region",
+        "reconfigure": "Change region settings"
+      },
+      "step": {
+        "province": {
+          "title": "Select a province",
+          "data": {
+            "location": "Province",
+            "options": "Enabled sensors",
+            "disasterlevel": "Warning level",
+            "disastermsg": "Warning details"
+          }
         },
-        "data_description": {
-          "api_key": "The API key created in the QWeather console",
-          "options": "Weather data types to expose as sensors",
-          "disasterlevel": "Minimum warning level to include",
-          "disastermsg": "How much of the warning text to keep"
+        "city": {
+          "title": "Select a city",
+          "description": "Selected: {tip}",
+          "data": {
+            "city": "City"
+          }
+        },
+        "district": {
+          "title": "Select a district",
+          "description": "Selected: {tip}",
+          "data": {
+            "district": "District"
+          }
+        },
+        "reconfigure": {
+          "title": "Change region settings",
+          "data": {
+            "options": "Enabled sensors",
+            "disasterlevel": "Warning level",
+            "disastermsg": "Warning details"
+          }
         }
+      },
+      "error": {
+        "region_already_configured": "This region is already configured in Home Assistant"
+      },
+      "abort": {
+        "reconfigure_successful": "Region settings updated"
       }
-    },
-    "error": {
-      "api_key_error": "The API key is not valid",
-      "unknown_error": "Unknown error",
-      "options_not_selected": "Select at least one data type"
     }
   }
 }

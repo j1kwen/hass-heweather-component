@@ -1,79 +1,134 @@
 {
-    "config": {
-        "flow_title": "和风天气",
-        "step": {
-            "api": {
-                "title": "API配置",
-                "description": "配置API key、预警级别、传感器和省份等信息",
-                "data": {
-                    "api_key": "API key",
-                    "options": "启用的类型",
-                    "disasterlevel": "自然灾害级别",
-                    "disastermsg": "灾害预警信息",
-                    "province": "省份"
-                },
-                "data_description": {
-                    "api_key": "api平台申请的key",
-                    "options": "关注的天气类型",
-                    "disasterlevel": "关注的最低自然灾害级别",
-                    "disastermsg": "灾害预警信息的展示内容",
-                    "province": "所在省份/直辖市/自治区"
-                }
-            }, 
-            "city": {
-                "title": "选择城市",
-                "description": "已选：{tip}",
-                "data": {
-                    "city": "城市"
-                },
-                "data_description": {
-                    "city": "所在城市"
-                }
-            }, 
-            "district": {
-                "title": "选择地区",
-                "description": "已选：{tip}",
-                "data": {
-                    "district": "区"
-                },
-                "data_description": {
-                    "district": "所在区/县"
-                }
-            }
+  "config": {
+    "flow_title": "和风天气",
+    "step": {
+      "user": {
+        "title": "API Host",
+        "description": "API Host 添加后不可修改，推荐使用 JWT 认证。",
+        "data": {
+          "api_host": "API Host",
+          "auth_method": "认证方式"
         },
-        "abort": {
-            "already_configured": "该地点已配置"
-        },
-        "error": {
-            "api_key_error": "API key不可用",
-            "unknown_error": "未知错误",
-            "options_not_selected": "至少启用1个天气类型"
+        "data_description": {
+          "api_host": "例如 abcxyz.qweatherapi.com，在控制台 → 设置中查看",
+          "auth_method": "推荐 JWT；API KEY 将受到每日请求量限制"
         }
+      },
+      "api_key": {
+        "title": "API KEY",
+        "data": {
+          "api_key": "API key"
+        }
+      },
+      "jwt": {
+        "title": "JWT 凭据",
+        "description": "在和风天气控制台创建 Ed25519 凭据，并粘贴其私钥。",
+        "data": {
+          "key_id": "凭据 ID（kid）",
+          "developer_id": "开发者 ID（iss）",
+          "project_id": "项目 ID（sub）",
+          "private_key": "Ed25519 私钥（PEM）"
+        }
+      },
+      "province": {
+        "title": "选择省份",
+        "data": {
+          "location": "省份",
+          "options": "启用的类型",
+          "disasterlevel": "自然灾害级别",
+          "disastermsg": "灾害预警信息"
+        }
+      },
+      "city": {
+        "title": "选择城市",
+        "description": "已选：{tip}",
+        "data": {
+          "city": "城市"
+        }
+      },
+      "district": {
+        "title": "选择地区",
+        "description": "已选：{tip}",
+        "data": {
+          "district": "区/县"
+        }
+      },
+      "reauth_api_key": {
+        "title": "更新 API KEY",
+        "description": "API Host：{host}",
+        "data": {
+          "api_key": "API key"
+        }
+      },
+      "reauth_jwt": {
+        "title": "更新 JWT 凭据",
+        "description": "API Host：{host}",
+        "data": {
+          "key_id": "凭据 ID（kid）",
+          "developer_id": "开发者 ID（iss）",
+          "project_id": "项目 ID（sub）",
+          "private_key": "Ed25519 私钥（PEM）"
+        }
+      }
     },
-    "options": {
-        "flow_title": "和风天气",
-        "step": {
-            "api": {
-                "title": "API配置",
-                "description": "当前位置：{tip}",
-                "data": {
-                    "api_key": "API key",
-                    "options": "启用的类型",
-                    "disasterlevel": "自然灾害级别",
-                    "disastermsg": "灾害预警信息"
-                },
-                "data_description": {
-                    "api_key": "api平台申请的key",
-                    "options": "关注的天气类型",
-                    "disasterlevel": "关注的最低自然灾害级别",
-                    "disastermsg": "灾害预警信息的展示内容"
-                }
-            }
-        },
-        "error": {
-            "api_key_error": "API key不可用",
-            "unknown_error": "未知错误",
-            "options_not_selected": "至少启用1个天气类型"
-        }
+    "error": {
+      "invalid_api_host": "请填写纯域名，不要带 https:// 或路径",
+      "invalid_auth": "凭据验证失败",
+      "cannot_connect": "无法连接和风天气",
+      "invalid_private_key": "请粘贴有效的 Ed25519 PEM 私钥",
+      "region_already_configured": "该地区已在 Home Assistant 中配置"
+    },
+    "abort": {
+      "already_configured": "该 API Host 与凭据已配置",
+      "reauth_successful": "认证信息已更新"
     }
+  },
+  "config_subentries": {
+    "region": {
+      "entry_type": "区域",
+      "initiate_flow": {
+        "user": "添加区域",
+        "reconfigure": "修改区域设置"
+      },
+      "step": {
+        "province": {
+          "title": "选择省份",
+          "data": {
+            "location": "省份",
+            "options": "启用的类型",
+            "disasterlevel": "自然灾害级别",
+            "disastermsg": "灾害预警信息"
+          }
+        },
+        "city": {
+          "title": "选择城市",
+          "description": "已选：{tip}",
+          "data": {
+            "city": "城市"
+          }
+        },
+        "district": {
+          "title": "选择地区",
+          "description": "已选：{tip}",
+          "data": {
+            "district": "区/县"
+          }
+        },
+        "reconfigure": {
+          "title": "修改区域设置",
+          "data": {
+            "options": "启用的类型",
+            "disasterlevel": "自然灾害级别",
+            "disastermsg": "灾害预警信息"
+          }
+        }
+      },
+      "error": {
+        "region_already_configured": "该地区已在 Home Assistant 中配置"
+      },
+      "abort": {
+        "reconfigure_successful": "区域设置已更新"
+      }
+    }
+  }
 }
