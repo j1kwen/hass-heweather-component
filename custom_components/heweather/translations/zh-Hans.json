@@ -42,7 +42,7 @@
             }
         },
         "abort": {
-            "already_configured": "Device is already configured"
+            "already_configured": "该地点已配置"
         },
         "error": {
             "api_key_error": "API key不可用",

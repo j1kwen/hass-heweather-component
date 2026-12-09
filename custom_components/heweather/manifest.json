@@ -1,12 +1,14 @@
 {
   "domain": "heweather",
   "name": "HeFeng Weather",
-  "codeowners": ["j1kwen", "@_小愚_"],
+  "categories": ["weather_alerts"],
+  "codeowners": ["@j1kwen"],
   "config_flow": true,
   "dependencies": [],
   "documentation": "https://github.com/j1kwen/hass-heweather-component",
+  "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/j1kwen/hass-heweather-component/issues",
   "requirements": [],
-  "version":"2.0.0"
+  "version": "2.0.0"
 }
