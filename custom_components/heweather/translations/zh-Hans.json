@@ -22,12 +22,17 @@
       },
       "jwt": {
         "title": "JWT 凭据",
-        "description": "在和风天气控制台创建 Ed25519 凭据，并粘贴其私钥。",
+        "description": "在和风天气控制台创建 Ed25519 凭据，或让集成为你生成密钥对。",
         "data": {
+          "key_source": "密钥来源",
           "key_id": "凭据 ID（kid）",
           "developer_id": "开发者 ID（iss）",
           "project_id": "项目 ID（sub）",
           "private_key": "Ed25519 私钥（PEM）"
+        },
+        "data_description": {
+          "key_source": "还没有密钥对时选择生成，然后把公钥上传到控制台",
+          "private_key": "使用已有密钥时必填；生成密钥对时可留空"
         }
       },
       "region": {
@@ -100,6 +105,31 @@
           "project_id": "项目 ID（sub）",
           "private_key": "Ed25519 私钥（PEM）"
         }
+      },
+      "jwt_generate": {
+        "title": "生成的密钥对",
+        "description": "把下面的公钥添加到和风天气控制台（项目管理 > 添加凭据 > JSON Web Token），然后填写凭据 ID、开发者 ID 和项目 ID。",
+        "data": {
+          "public_key": "公钥（复制到控制台）",
+          "key_id": "凭据 ID（kid）",
+          "developer_id": "开发者 ID（iss）",
+          "project_id": "项目 ID（sub）"
+        },
+        "data_description": {
+          "public_key": "放在这里方便复制；私钥只保存在 Home Assistant 本地"
+        }
+      },
+      "reconfigure": {
+        "title": "修改 API Host",
+        "description": "当前 API Host：{host}。区域及其实体都会保留。",
+        "data": {
+          "api_host": "API Host",
+          "auth_method": "认证方式"
+        },
+        "data_description": {
+          "api_host": "例如 abcxyz.qweatherapi.com，可在控制台 → 设置中查看",
+          "auth_method": "会要求填写所选认证方式的凭据"
+        }
       }
     },
     "error": {
@@ -114,7 +144,8 @@
     },
     "abort": {
       "already_configured": "该 API Host 与凭据已配置",
-      "reauth_successful": "认证信息已更新"
+      "reauth_successful": "认证信息已更新",
+      "reconfigure_successful": "API Host 已更新"
     }
   },
   "options": {
@@ -124,11 +155,13 @@
         "description": "API Host：{host}。API Host 不可修改，认证方式及其凭据可以修改。",
         "data": {
           "console_update_interval": "控制台轮询间隔（秒）",
-          "auth_method": "认证方式"
+          "auth_method": "认证方式",
+          "update_credentials": "同时更新凭据"
         },
         "data_description": {
           "console_update_interval": "默认 3600 秒（1 小时）。财务数据截止上一小时或更早，至少延迟 1 小时，实际可能更久。",
-          "auth_method": "在 JWT 和 API KEY 之间切换，切换后需要填写对应凭据"
+          "auth_method": "在 JWT 和 API KEY 之间切换，切换后需要填写对应凭据",
+          "update_credentials": "勾选后即使认证方式不变也可以重新填写凭据"
         }
       },
       "api_key": {

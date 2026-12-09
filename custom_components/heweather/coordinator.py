@@ -28,13 +28,66 @@ from .const import (
     CONF_LONGITUDE,
     CONF_TRACKED_ENTITY,
     CONF_UPDATE_INTERVAL,
+    CONFIG_DISASTER_LEVEL,
     DEFAULT_CONSOLE_UPDATE_INTERVAL,
+    DEFAULT_DISASTER_LEVEL,
     DEFAULT_UPDATE_INTERVAL,
     DISASTER_LEVEL,
     DOMAIN,
+    LEGACY_DISASTER_LEVEL,
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+PRECIPITATION_TYPES = {
+    "rain": "雨",
+    "snow": "雪",
+    "ice": "冰粒或冻雨",
+    "mixed": "混合降水",
+    "none": "无降水",
+    "unknown": "未知",
+}
+
+POLLUTANT_CODES = {
+    "pm25": "pm2p5",
+    "pm10": "pm10",
+    "no": "no",
+    "no2": "no2",
+    "so2": "so2",
+    "co": "co",
+    "o3": "o3",
+    "nmhc": "nmhc",
+}
+
+SEVERITY_LABELS = {
+    "unknown": "未知",
+    "minor": "一般",
+    "moderate": "较重",
+    "severe": "严重",
+    "extreme": "特别严重",
+}
+
+URGENCY_LABELS = {
+    "immediate": "立即",
+    "expected": "1 小时内",
+    "future": "近期",
+    "past": "已结束",
+    "unknown": "未知",
+}
+
+CERTAINTY_LABELS = {
+    "observed": "已发生",
+    "likely": "很可能",
+    "possible": "可能",
+    "unlikely": "不太可能",
+    "unknown": "未知",
+}
+
+MESSAGE_TYPE_LABELS = {
+    "alert": "发布",
+    "update": "更新",
+    "cancel": "取消",
+}
 
 
 def _num(value: Any) -> float | None:
@@ -45,6 +98,28 @@ def _num(value: Any) -> float | None:
         return float(value)
     except (TypeError, ValueError):
         return None
+
+
+def _percent(value: Any) -> float | None:
+    """Convert a 0-1 ratio to percent."""
+    number = _num(value)
+    return None if number is None else round(number * 100, 1)
+
+
+def _length_km(value: Any, unit: str | None) -> float | None:
+    """Convert a length to kilometres."""
+    number = _num(value)
+    if number is None:
+        return None
+    return round(number / 1000, 2) if unit in (None, "m") else round(number, 2)
+
+
+def _speed_kmh(value: Any, unit: str | None) -> float | None:
+    """Convert a speed to km/h."""
+    number = _num(value)
+    if number is None:
+        return None
+    return round(number * 3.6, 1) if unit in (None, "m/s") else round(number, 1)
 
 
 class RegionCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -87,6 +162,16 @@ class RegionCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
         return latitude, longitude
 
+    def _severity_threshold(self) -> int:
+        """Return the minimum alert severity rank to expose."""
+        value = str(self.region.get(CONF_DISASTERLEVEL, DEFAULT_DISASTER_LEVEL))
+        if value in DISASTER_LEVEL:
+            return DISASTER_LEVEL[value]
+        # Legacy numeric levels from the v7 API.
+        return DISASTER_LEVEL.get(
+            LEGACY_DISASTER_LEVEL.get(value, DEFAULT_DISASTER_LEVEL), 1
+        )
+
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch and parse v1 data for this location."""
         latitude, longitude = self._coordinates()
@@ -102,72 +187,160 @@ class RegionCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise UpdateFailed(str(err)) from err
 
         data: dict[str, Any] = {}
+        condition = weather.get("condition") or {}
         temperature = weather.get("temperature") or {}
         feels_like = weather.get("feelsLike") or {}
         wind = weather.get("wind") or {}
+        wind_direction = wind.get("direction") or {}
         wind_speed = wind.get("speed") or {}
-        precipitation = (weather.get("precipitation") or {}).get("amount") or {}
+        wind_gust = weather.get("windGust") or {}
+        precipitation = weather.get("precipitation") or {}
+        precip_amount = precipitation.get("amount") or {}
+        precip_intensity = precipitation.get("intensity") or {}
         pressure = weather.get("pressure") or {}
         visibility = weather.get("visibility") or {}
         dew_point = weather.get("dewPoint") or {}
 
+        data["text"] = condition.get("text")
+        data["code"] = condition.get("code")
         data["temperature"] = _num(temperature.get("value"))
-        data["humidity"] = (_num(weather.get("humidity")) or 0) * 100
+        data["humidity"] = _percent(weather.get("humidity"))
         data["feelsLike"] = _num(feels_like.get("value"))
-        data["text"] = (weather.get("condition") or {}).get("text")
-        data["windDir"] = COMPASS_DIRECTIONS.get(
-            (wind.get("direction") or {}).get("compass", ""),
-            (wind.get("direction") or {}).get("compass"),
-        )
-        data["windScale"] = _num(wind.get("scale"))
-        data["windSpeed"] = (_num(wind_speed.get("value")) or 0) * 3.6
-        data["precip"] = _num(precipitation.get("value"))
-        data["pressure"] = _num(pressure.get("value"))
-        data["vis"] = (_num(visibility.get("value")) or 0) / 1000
-        data["cloud"] = (_num(weather.get("cloudCover")) or 0) * 100
         data["dew"] = _num(dew_point.get("value"))
+        data["pressure"] = _num(pressure.get("value"))
+        data["vis"] = _length_km(visibility.get("value"), visibility.get("unit"))
+        data["cloud"] = _percent(weather.get("cloudCover"))
+        data["uv_index"] = _num(weather.get("uvIndex"))
+        data["precip"] = _num(precip_amount.get("value"))
+        data["precip_intensity"] = _num(precip_intensity.get("value"))
+        data["precip_type"] = PRECIPITATION_TYPES.get(
+            precipitation.get("type"), precipitation.get("type")
+        )
+        data["windDir"] = COMPASS_DIRECTIONS.get(
+            str(wind_direction.get("compass", "")).lower(),
+            wind_direction.get("compass"),
+        )
+        data["wind_degree"] = _num(wind_direction.get("degree"))
+        data["windScale"] = _num(wind.get("scale"))
+        data["windSpeed"] = _speed_kmh(wind_speed.get("value"), wind_speed.get("unit"))
+        data["wind_gust"] = _speed_kmh(wind_gust.get("value"), wind_gust.get("unit"))
         data["updatetime"] = weather.get("validTime")
+        data["weather_units"] = {
+            "temperature": temperature.get("unit"),
+            "pressure": pressure.get("unit"),
+            "visibility": visibility.get("unit"),
+            "precipitation": precip_amount.get("unit"),
+            "precipitation_intensity": precip_intensity.get("unit"),
+        }
 
         indexes = air.get("indexes") or []
         index = next((item for item in indexes if item.get("code") == "cn-mee"), None)
         if index is None:
-            index = indexes[0] if indexes else {}
+            index = next(
+                (item for item in indexes if item.get("code") == "qaqi"),
+                indexes[0] if indexes else {},
+            )
+        primary = index.get("primaryPollutant") or {}
+        health = index.get("health") or {}
+        advice = health.get("advice") or {}
         data["qlty"] = _num(index.get("aqi"))
-        data["level"] = index.get("level")
+        data["aqi_display"] = index.get("aqiDisplay")
+        data["aqi_name"] = index.get("name")
         data["category"] = index.get("category")
-        data["primary"] = (index.get("primaryPollutant") or {}).get("name")
+        data["level"] = _num(index.get("level"))
+        data["primary"] = primary.get("name")
+        data["primary_code"] = primary.get("code")
+        data["primary_full_name"] = primary.get("fullName")
+        data["aqi_color"] = index.get("color")
+        data["health_effect"] = health.get("effect")
+        data["health_advice_general"] = advice.get("generalPopulation")
+        data["health_advice_sensitive"] = advice.get("sensitivePopulation")
+        data["indexes"] = indexes
+        data["stations"] = air.get("stations") or []
 
-        pollutant_codes = {
-            "pm25": "pm2p5",
-            "pm10": "pm10",
-            "no2": "no2",
-            "so2": "so2",
-            "co": "co",
-            "o3": "o3",
-        }
-        pollutant_data = {
-            item.get("code"): item.get("concentration") or {}
-            for item in air.get("pollutants") or []
-        }
-        for sensor_key, api_code in pollutant_codes.items():
-            concentration = pollutant_data.get(api_code, {})
+        pollutants = air.get("pollutants") or []
+        pollutant_map = {item.get("code"): item for item in pollutants}
+        for sensor_key, api_code in POLLUTANT_CODES.items():
+            concentration = (pollutant_map.get(api_code) or {}).get("concentration") or {}
             data[sensor_key] = _num(concentration.get("value"))
             data[f"{sensor_key}_unit"] = concentration.get("unit")
+        data["pollutants"] = [
+            {
+                "code": item.get("code"),
+                "name": item.get("name"),
+                "full_name": item.get("fullName"),
+                "value": (item.get("concentration") or {}).get("value"),
+                "unit": (item.get("concentration") or {}).get("unit"),
+                "sub_indexes": item.get("subIndexes"),
+            }
+            for item in pollutants
+        ]
 
-        level = int(self.region.get(CONF_DISASTERLEVEL, 3))
+        threshold = self._severity_threshold()
         msg_type = self.region.get(CONF_DISASTERMSG, "allmsg")
+        alerts: list[dict[str, Any]] = []
         titles: list[str] = []
         details: list[str] = []
         for item in warning.get("alerts") or []:
-            if DISASTER_LEVEL.get(str(item.get("severity", "")).lower(), 0) < level:
+            severity = str(item.get("severity") or "unknown").lower()
+            rank = DISASTER_LEVEL.get(severity, 0)
+            if rank < threshold:
                 continue
-            title = item.get("headline") or (item.get("eventType") or {}).get(
-                "name", ""
+            event = item.get("eventType") or {}
+            message = item.get("messageType") or {}
+            color = item.get("color") or {}
+            headline = item.get("headline") or event.get("name", "")
+            alerts.append(
+                {
+                    "id": item.get("id"),
+                    "headline": headline,
+                    "event": event.get("name"),
+                    "event_code": event.get("code"),
+                    "severity": severity,
+                    "severity_label": SEVERITY_LABELS.get(severity, severity),
+                    "level": rank,
+                    "urgency": URGENCY_LABELS.get(
+                        str(item.get("urgency")), item.get("urgency")
+                    ),
+                    "certainty": CERTAINTY_LABELS.get(
+                        str(item.get("certainty")), item.get("certainty")
+                    ),
+                    "message_type": MESSAGE_TYPE_LABELS.get(
+                        str(message.get("code")), message.get("code")
+                    ),
+                    "sender": item.get("senderName"),
+                    "issued_time": item.get("issuedTime"),
+                    "effective_time": item.get("effectiveTime"),
+                    "onset_time": item.get("onsetTime"),
+                    "expire_time": item.get("expireTime"),
+                    "color": color.get("code"),
+                    "icon": item.get("icon"),
+                    "description": item.get("description"),
+                    "criteria": item.get("criteria"),
+                    "instruction": item.get("instruction"),
+                    "response_types": item.get("responseTypes") or [],
+                    "supersedes": message.get("supersedes") or [],
+                }
             )
-            titles.append(title)
-            details.append(f"{title}-{item.get('description', '')}")
+            titles.append(headline)
+            details.append(f"{headline}-{item.get('description', '')}")
+
+        data["warning_count"] = len(alerts)
+        data["warning_level"] = max((alert["level"] for alert in alerts), default=0)
+        data["alerts"] = alerts
+
         if not titles:
-            data["disaster_warn"] = f"近日无{level}级及以上灾害"
+            level_name = next(
+                (
+                    label
+                    for key, label in CONFIG_DISASTER_LEVEL.items()
+                    if DISASTER_LEVEL.get(key) == threshold
+                ),
+                DEFAULT_DISASTER_LEVEL,
+            )
+            data["disaster_warn"] = (
+                "近日无灾害预警" if threshold <= 1 else f"近日无{level_name}预警"
+            )
         elif msg_type == "title":
             data["disaster_warn"] = "#".join(titles)[:255]
         else:

@@ -40,8 +40,10 @@ from .const import (
     CONF_TRACKED_ENTITY,
     CONF_UPDATE_INTERVAL,
     CURRENT_LOCATION_ID,
+    DEFAULT_DISASTER_LEVEL,
     DEFAULT_UPDATE_INTERVAL,
     LEGACY_API_HOST,
+    LEGACY_DISASTER_LEVEL,
     MINOR_VERSION,
     SUBENTRY_REGION,
     VERSION,
@@ -208,7 +210,9 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             CONF_NAME: old.get(CONF_NAME),
             CONF_ID: old.get(CONF_ID),
             CONF_OPTIONS: old.get(CONF_OPTIONS, []),
-            CONF_DISASTERLEVEL: old.get(CONF_DISASTERLEVEL, "3"),
+            CONF_DISASTERLEVEL: LEGACY_DISASTER_LEVEL.get(
+                str(old.get(CONF_DISASTERLEVEL, "")), DEFAULT_DISASTER_LEVEL
+            ),
             CONF_DISASTERMSG: old.get(CONF_DISASTERMSG, "allmsg"),
             CONF_LOCATION_NAME: old.get(CONF_LOCATION_NAME),
             CONF_UPDATE_INTERVAL: DEFAULT_UPDATE_INTERVAL,
@@ -240,15 +244,29 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         unresolved = False
         for subentry in list(entry.get_subentries_of_type(SUBENTRY_REGION)):
             data = dict(subentry.data)
-            if CONF_LATITUDE in data or CONF_LONGITUDE in data:
-                continue
-            if not data.get(CONF_LOCATION):
-                continue
-            data, resolved = await _async_add_coordinates(hass, client, data)
-            if not resolved:
-                unresolved = True
-                continue
-            hass.config_entries.async_update_subentry(entry, subentry, data=data)
+            updates: dict[str, Any] = {}
+            level = data.get(CONF_DISASTERLEVEL)
+            if isinstance(level, str) and level in LEGACY_DISASTER_LEVEL:
+                updates[CONF_DISASTERLEVEL] = LEGACY_DISASTER_LEVEL[level]
+            has_coordinates = bool(
+                data.get(CONF_LATITUDE) and data.get(CONF_LONGITUDE)
+            )
+            is_fixed_city = (
+                bool(data.get(CONF_LOCATION))
+                and not data.get(CONF_TRACKED_ENTITY)
+                and data.get(CONF_LOCATION) != CURRENT_LOCATION_ID
+            )
+            if not has_coordinates and is_fixed_city:
+                data, resolved = await _async_add_coordinates(hass, client, data)
+                if not resolved:
+                    unresolved = True
+                else:
+                    updates[CONF_LATITUDE] = data[CONF_LATITUDE]
+                    updates[CONF_LONGITUDE] = data[CONF_LONGITUDE]
+            if updates:
+                hass.config_entries.async_update_subentry(
+                    entry, subentry, data={**dict(subentry.data), **updates}
+                )
         if unresolved:
             _LOGGER.warning(
                 "Some regions still lack coordinates, retrying on next start"

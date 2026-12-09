@@ -23,6 +23,25 @@ from .const import (
 
 _SLUG_RE = re.compile(r"[^a-z0-9_]+")
 
+# Languages supported by the QWeather API for localized text.
+SUPPORTED_LANGUAGES = {
+    "ar", "bn", "bg", "cs", "da", "de", "el", "en", "es", "et", "fa", "fi",
+    "fr", "he", "hi", "hr", "hu", "id", "it", "ja", "ko", "lt", "lv", "ms",
+    "nb", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sr", "sv", "th", "tr",
+    "uk", "vi", "zh",
+}
+
+
+def qweather_language(hass: HomeAssistant) -> str:
+    """Map the Home Assistant language to a QWeather language code."""
+    language = (hass.config.language or "en").lower()
+    if language.startswith("zh"):
+        if any(tag in language for tag in ("hant", "tw", "hk", "mo")):
+            return "zh-hant"
+        return "zh"
+    base = language.split("-")[0]
+    return base if base in SUPPORTED_LANGUAGES else "en"
+
 
 def slugify(value: str) -> str:
     """Return a Home Assistant friendly object id fragment."""
@@ -93,6 +112,7 @@ def client_from_data(hass: HomeAssistant, data: dict[str, Any]) -> QWeatherClien
             for key, value in data.items()
             if key not in (CONF_API_HOST, CONF_AUTH_METHOD)
         },
+        qweather_language(hass),
     )
 
 

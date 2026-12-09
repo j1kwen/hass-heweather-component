@@ -6,6 +6,8 @@ import asyncio
 from typing import Any
 
 import aiohttp
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 import voluptuous as vol
 
 from homeassistant.config_entries import (
@@ -41,6 +43,7 @@ from .const import (
     CONF_DISASTERMSG,
     CONF_ID,
     CONF_KEY_ID,
+    CONF_KEY_SOURCE,
     CONF_LATITUDE,
     CONF_LOCATION,
     CONF_LOCATION_NAME,
@@ -49,7 +52,9 @@ from .const import (
     CONF_OPTIONS,
     CONF_PRIVATE_KEY,
     CONF_PROJECT_ID,
+    CONF_PUBLIC_KEY,
     CONF_TRACKED_ENTITY,
+    CONF_UPDATE_CREDENTIALS,
     CONF_UPDATE_INTERVAL,
     CONFIG_DISASTER_LEVEL,
     CONFIG_DISASTER_MSG,
@@ -57,8 +62,13 @@ from .const import (
     CURRENT_LOCATION_ID,
     CURRENT_LOCATION_NAME,
     DEFAULT_CONSOLE_UPDATE_INTERVAL,
+    DEFAULT_DISASTER_LEVEL,
+    DEFAULT_OPTIONS,
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
+    KEY_SOURCE_EXISTING,
+    KEY_SOURCE_GENERATE,
+    KEY_SOURCES,
     MINOR_VERSION,
     MIN_UPDATE_INTERVAL,
     SUBENTRY_REGION,
@@ -67,6 +77,7 @@ from .const import (
 from .helpers import (
     client_from_data,
     normalize_private_key,
+    qweather_language,
     region_conflict,
     region_prefix,
     validate_api_host,
@@ -113,6 +124,21 @@ def _get_dict_map(dic: dict, value: str = "name") -> dict[str, str]:
     return dict_map(dic, value)
 
 
+def _generate_ed25519_keypair() -> tuple[str, str]:
+    """Return a new Ed25519 key pair as (private PEM, public PEM)."""
+    private_key = Ed25519PrivateKey.generate()
+    private_pem = private_key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    ).decode("utf-8")
+    public_pem = private_key.public_key().public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    ).decode("utf-8")
+    return private_pem, public_pem
+
+
 def _credentials_from_input(
     auth_method: str, user_input: dict[str, Any]
 ) -> dict[str, Any]:
@@ -132,7 +158,11 @@ async def _async_validate_credentials(
 ) -> str | None:
     """Validate credentials and return an error key or None."""
     client = QWeatherClient(
-        async_get_clientsession(hass), api_host, auth_method, credentials
+        async_get_clientsession(hass),
+        api_host,
+        auth_method,
+        credentials,
+        qweather_language(hass),
     )
     try:
         await client.async_validate()
@@ -153,10 +183,12 @@ def _credential_id(auth_method: str, credentials: dict[str, Any]) -> str:
 def _region_settings_schema() -> dict:
     """Return the shared region settings fields."""
     return {
-        vol.Required(CONF_OPTIONS, default=list(CONFIG_OPTIONS)): cv.multi_select(
+        vol.Required(CONF_OPTIONS, default=list(DEFAULT_OPTIONS)): cv.multi_select(
             CONFIG_OPTIONS
         ),
-        vol.Required(CONF_DISASTERLEVEL, default="3"): vol.In(CONFIG_DISASTER_LEVEL),
+        vol.Required(
+            CONF_DISASTERLEVEL, default=DEFAULT_DISASTER_LEVEL
+        ): vol.In(CONFIG_DISASTER_LEVEL),
         vol.Required(CONF_DISASTERMSG, default="allmsg"): vol.In(CONFIG_DISASTER_MSG),
         vol.Required(
             CONF_UPDATE_INTERVAL, default=DEFAULT_UPDATE_INTERVAL
@@ -334,6 +366,9 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
         self._location_data: dict = {}
         self._region_input: dict[str, Any] = {}
         self._client: QWeatherClient | None = None
+        self._reconfig: bool = False
+        self._generated_private_key: str | None = None
+        self._generated_public_key: str | None = None
 
     @classmethod
     @callback
@@ -377,6 +412,68 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
             errors=errors,
         )
 
+    async def _async_accept_credentials(
+        self, auth_method: str, credentials: dict[str, Any]
+    ) -> ConfigFlowResult:
+        """Continue after the credentials were validated."""
+        self._api_input.update(credentials)
+        self._client = client_from_data(
+            self.hass,
+            {
+                CONF_API_HOST: self._api_input[CONF_API_HOST],
+                CONF_AUTH_METHOD: auth_method,
+                **credentials,
+            },
+        )
+        if self._reconfig:
+            return self._async_finish_reconfigure(auth_method, credentials)
+        return await self.async_step_region()
+
+    def _async_finish_reconfigure(
+        self, auth_method: str, credentials: dict[str, Any]
+    ) -> ConfigFlowResult:
+        """Store the new API Host and credentials on the existing entry."""
+        host = self._api_input[CONF_API_HOST]
+        return self.async_update_reload_and_abort(
+            self._get_reconfigure_entry(),
+            title=host,
+            unique_id=f"{host}|{_credential_id(auth_method, credentials)}",
+            data={CONF_API_HOST: host, CONF_AUTH_METHOD: auth_method, **credentials},
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the API Host of an existing entry."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            host = user_input[CONF_API_HOST].strip()
+            if not validate_api_host(host):
+                errors[CONF_API_HOST] = "invalid_api_host"
+            else:
+                self._reconfig = True
+                self._api_input = {CONF_API_HOST: host}
+                self._auth_method = user_input[CONF_AUTH_METHOD]
+                if self._auth_method == AUTH_JWT:
+                    return await self.async_step_jwt()
+                return await self.async_step_api_key()
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_API_HOST, default=entry.data[CONF_API_HOST]
+                    ): str,
+                    vol.Required(
+                        CONF_AUTH_METHOD, default=entry.data[CONF_AUTH_METHOD]
+                    ): vol.In(AUTH_METHODS),
+                }
+            ),
+            errors=errors,
+            description_placeholders={"host": entry.data[CONF_API_HOST]},
+        )
+
     async def async_step_api_key(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -390,16 +487,9 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
             if error:
                 errors["base"] = error
             else:
-                self._api_input.update(credentials)
-                self._client = client_from_data(
-                    self.hass,
-                    {
-                        CONF_API_HOST: self._api_input[CONF_API_HOST],
-                        CONF_AUTH_METHOD: AUTH_API_KEY,
-                        **credentials,
-                    },
+                return await self._async_accept_credentials(
+                    AUTH_API_KEY, credentials
                 )
-                return await self.async_step_region()
         return self.async_show_form(
             step_id="api_key",
             data_schema=vol.Schema({vol.Required(CONF_API_KEY): str}),
@@ -409,10 +499,19 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
     async def async_step_jwt(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Ask for JWT credential details."""
+        """Ask for JWT credential details or generate a key pair."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            if not validate_private_key(user_input[CONF_PRIVATE_KEY]):
+            if user_input.get(CONF_KEY_SOURCE) == KEY_SOURCE_GENERATE:
+                if self._generated_private_key is None:
+                    (
+                        self._generated_private_key,
+                        self._generated_public_key,
+                    ) = await self.hass.async_add_executor_job(
+                        _generate_ed25519_keypair
+                    )
+                return await self.async_step_jwt_generate()
+            if not validate_private_key(user_input.get(CONF_PRIVATE_KEY, "")):
                 errors[CONF_PRIVATE_KEY] = "invalid_private_key"
             else:
                 credentials = _credentials_from_input(AUTH_JWT, user_input)
@@ -422,24 +521,55 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
                 if error:
                     errors["base"] = error
                 else:
-                    self._api_input.update(credentials)
-                    self._client = client_from_data(
-                        self.hass,
-                        {
-                            CONF_API_HOST: self._api_input[CONF_API_HOST],
-                            CONF_AUTH_METHOD: AUTH_JWT,
-                            **credentials,
-                        },
+                    return await self._async_accept_credentials(
+                        AUTH_JWT, credentials
                     )
-                    return await self.async_step_region()
         return self.async_show_form(
             step_id="jwt",
             data_schema=vol.Schema(
                 {
+                    vol.Required(
+                        CONF_KEY_SOURCE, default=KEY_SOURCE_EXISTING
+                    ): vol.In(KEY_SOURCES),
                     vol.Required(CONF_KEY_ID): str,
                     vol.Required(CONF_DEVELOPER_ID): str,
                     vol.Required(CONF_PROJECT_ID): str,
-                    vol.Required(CONF_PRIVATE_KEY): str,
+                    vol.Optional(CONF_PRIVATE_KEY, default=""): str,
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_jwt_generate(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show the generated public key before validating the credential."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            credentials = _credentials_from_input(
+                AUTH_JWT,
+                {
+                    **user_input,
+                    CONF_PRIVATE_KEY: self._generated_private_key or "",
+                },
+            )
+            error = await _async_validate_credentials(
+                self.hass, self._api_input[CONF_API_HOST], AUTH_JWT, credentials
+            )
+            if error:
+                errors["base"] = error
+            else:
+                return await self._async_accept_credentials(AUTH_JWT, credentials)
+        return self.async_show_form(
+            step_id="jwt_generate",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_PUBLIC_KEY, default=self._generated_public_key or ""
+                    ): str,
+                    vol.Required(CONF_KEY_ID): str,
+                    vol.Required(CONF_DEVELOPER_ID): str,
+                    vol.Required(CONF_PROJECT_ID): str,
                 }
             ),
             errors=errors,
@@ -584,7 +714,10 @@ class HeWeatherOptionsFlow(OptionsFlow):
         if user_input is not None:
             self._interval = user_input[CONF_CONSOLE_INTERVAL]
             self._auth_method = user_input[CONF_AUTH_METHOD]
-            if self._auth_method == entry.data[CONF_AUTH_METHOD]:
+            if (
+                self._auth_method == entry.data[CONF_AUTH_METHOD]
+                and not user_input.get(CONF_UPDATE_CREDENTIALS)
+            ):
                 return self._finish()
             if self._auth_method == AUTH_JWT:
                 return await self.async_step_jwt()
@@ -603,6 +736,7 @@ class HeWeatherOptionsFlow(OptionsFlow):
                     vol.Required(
                         CONF_AUTH_METHOD, default=entry.data[CONF_AUTH_METHOD]
                     ): vol.In(AUTH_METHODS),
+                    vol.Optional(CONF_UPDATE_CREDENTIALS, default=False): bool,
                 }
             ),
             description_placeholders={"host": entry.data[CONF_API_HOST]},
@@ -613,13 +747,16 @@ class HeWeatherOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         """Replace the stored credentials and keep the API Host."""
         entry = self.config_entry
+        host = entry.data[CONF_API_HOST]
+        unique_id = f"{host}|{_credential_id(auth_method, credentials)}"
+        conflict = any(
+            other.entry_id != entry.entry_id and other.unique_id == unique_id
+            for other in self.hass.config_entries.async_entries(DOMAIN)
+        )
         self.hass.config_entries.async_update_entry(
             entry,
-            data={
-                CONF_API_HOST: entry.data[CONF_API_HOST],
-                CONF_AUTH_METHOD: auth_method,
-                **credentials,
-            },
+            data={CONF_API_HOST: host, CONF_AUTH_METHOD: auth_method, **credentials},
+            **({} if conflict else {"unique_id": unique_id}),
         )
         return self._finish()
 
@@ -712,7 +849,9 @@ class RegionSubentryFlow(ConfigSubentryFlow, RegionFlowMixin):
                 )
         schema = {
             vol.Required(CONF_OPTIONS): cv.multi_select(CONFIG_OPTIONS),
-            vol.Required(CONF_DISASTERLEVEL): vol.In(CONFIG_DISASTER_LEVEL),
+            vol.Required(
+                CONF_DISASTERLEVEL, default=DEFAULT_DISASTER_LEVEL
+            ): vol.In(CONFIG_DISASTER_LEVEL),
             vol.Required(CONF_DISASTERMSG): vol.In(CONFIG_DISASTER_MSG),
             vol.Required(
                 CONF_UPDATE_INTERVAL, default=DEFAULT_UPDATE_INTERVAL

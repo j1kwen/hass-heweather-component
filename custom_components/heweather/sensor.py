@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.sensor import SensorEntity
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -71,11 +72,14 @@ class HeWeatherSensor(CoordinatorEntity[RegionCoordinator], SensorEntity):
     ) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator)
-        state_key, name, icon, unit = OPTIONS[option]
+        state_key, name, icon, unit, diagnostic = OPTIONS[option]
         self._state_key = state_key
         self._attr_name = name
         self._attr_icon = icon
         self._attr_native_unit_of_measurement = unit
+        self._attr_entity_category = (
+            EntityCategory.DIAGNOSTIC if diagnostic else None
+        )
         self._attr_unique_id = f"{state_key}{region[CONF_LOCATION]}"
         self.entity_id = f"sensor.{prefix}_{state_key}"
         self._region = region
@@ -104,12 +108,46 @@ class HeWeatherSensor(CoordinatorEntity[RegionCoordinator], SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Return attribution and observation time."""
+        """Return attribution, observation time and per-sensor details."""
         data = self.coordinator.data or {}
-        return {
+        attributes: dict[str, Any] = {
             "attribution": ATTRIBUTION,
             ATTR_UPDATE_TIME: data.get("updatetime"),
         }
+        if self._state_key == "qlty":
+            attributes.update(
+                {
+                    "aqi_display": data.get("aqi_display"),
+                    "index_name": data.get("aqi_name"),
+                    "level": data.get("level"),
+                    "category": data.get("category"),
+                    "color": data.get("aqi_color"),
+                    "primary_pollutant": data.get("primary"),
+                    "primary_pollutant_code": data.get("primary_code"),
+                    "primary_pollutant_full_name": data.get("primary_full_name"),
+                    "health_effect": data.get("health_effect"),
+                    "health_advice_general": data.get("health_advice_general"),
+                    "health_advice_sensitive": data.get("health_advice_sensitive"),
+                    "indexes": data.get("indexes"),
+                    "pollutants": data.get("pollutants"),
+                    "stations": data.get("stations"),
+                }
+            )
+        elif self._state_key == "disaster_warn":
+            attributes.update(
+                {
+                    "count": data.get("warning_count"),
+                    "max_level": data.get("warning_level"),
+                    "alerts": data.get("alerts"),
+                }
+            )
+        elif self._state_key == "text":
+            attributes["condition_code"] = data.get("code")
+        elif self._state_key == "code":
+            attributes["condition_text"] = data.get("text")
+        elif self._state_key == "temperature":
+            attributes["units"] = data.get("weather_units")
+        return attributes
 
 
 class ConsoleSensor(CoordinatorEntity[ConsoleCoordinator], SensorEntity):

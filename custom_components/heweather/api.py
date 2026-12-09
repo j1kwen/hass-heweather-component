@@ -55,12 +55,14 @@ class QWeatherClient:
         api_host: str,
         auth_method: str,
         credentials: dict[str, Any],
+        language: str = "zh",
     ) -> None:
         """Initialize the client."""
         self._session = session
         self._api_host = api_host.rstrip("/")
         self._auth_method = auth_method
         self._credentials = credentials
+        self._language = language
         self._token: str | None = None
         self._token_expires_at = 0.0
         self._token_lock = asyncio.Lock()
@@ -169,20 +171,27 @@ class QWeatherClient:
         """Return current weather for a coordinate."""
         lat, lon = self._coordinates(latitude, longitude)
         return await self._request(
-            ENDPOINT_WEATHER.format(latitude=lat, longitude=lon)
+            ENDPOINT_WEATHER.format(latitude=lat, longitude=lon),
+            {"lang": self._language, "localTime": "true"},
         )
 
     async def async_get_air(self, latitude: Any, longitude: Any) -> dict[str, Any]:
         """Return current air quality for a coordinate."""
         lat, lon = self._coordinates(latitude, longitude)
-        return await self._request(ENDPOINT_AIR.format(latitude=lat, longitude=lon))
+        return await self._request(
+            ENDPOINT_AIR.format(latitude=lat, longitude=lon),
+            {"lang": self._language},
+        )
 
     async def async_get_warning(
         self, latitude: Any, longitude: Any
     ) -> dict[str, Any]:
         """Return current weather alerts for a coordinate."""
         lat, lon = self._coordinates(latitude, longitude)
-        return await self._request(ENDPOINT_WARNING.format(latitude=lat, longitude=lon))
+        return await self._request(
+            ENDPOINT_WARNING.format(latitude=lat, longitude=lon),
+            {"lang": self._language, "localTime": "true"},
+        )
 
     async def async_get_finance(self) -> dict[str, Any]:
         """Return the account finance summary."""
