@@ -120,15 +120,39 @@
   "options": {
     "step": {
       "init": {
-        "title": "Console polling",
-        "description": "The finance summary is only updated hourly on the QWeather side.",
+        "title": "API Host settings",
+        "description": "API Host: {host}. The API Host cannot be changed; the authentication method and its credentials can.",
         "data": {
-          "console_update_interval": "Console polling interval (seconds)"
+          "console_update_interval": "Console polling interval (seconds)",
+          "auth_method": "Authentication method"
         },
         "data_description": {
-          "console_update_interval": "Default 3600 s (1 hour). Data only covers up to the previous hour or earlier, so it is always at least one hour old, often more."
+          "console_update_interval": "Default 3600 s (1 hour). Data only covers up to the previous hour or earlier, so it is always at least one hour old, often more.",
+          "auth_method": "Switch between JWT and API KEY; you will be asked for the matching credentials"
+        }
+      },
+      "api_key": {
+        "title": "API KEY",
+        "description": "API Host: {host}",
+        "data": {
+          "api_key": "API key"
+        }
+      },
+      "jwt": {
+        "title": "JWT credential",
+        "description": "API Host: {host}",
+        "data": {
+          "key_id": "Credential ID (kid)",
+          "developer_id": "Developer ID (iss)",
+          "project_id": "Project ID (sub)",
+          "private_key": "Ed25519 private key (PEM)"
         }
       }
+    },
+    "error": {
+      "invalid_auth": "Credentials rejected",
+      "cannot_connect": "Cannot connect to QWeather",
+      "invalid_private_key": "Paste a valid Ed25519 PEM private key"
     }
   },
   "config_subentries": {

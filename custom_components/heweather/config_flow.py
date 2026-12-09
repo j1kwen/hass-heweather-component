@@ -565,15 +565,32 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
 
 
 class HeWeatherOptionsFlow(OptionsFlow):
-    """Configure the console polling interval for an API Host."""
+    """Configure polling and credentials for an API Host."""
+
+    def __init__(self) -> None:
+        """Initialize the options flow."""
+        self._interval: int = DEFAULT_CONSOLE_UPDATE_INTERVAL
+        self._auth_method: str = AUTH_JWT
+
+    def _finish(self) -> ConfigFlowResult:
+        """Store the polling interval and close the flow."""
+        return self.async_create_entry(data={CONF_CONSOLE_INTERVAL: self._interval})
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Ask for the console polling interval."""
+        """Ask for the polling interval and, optionally, a new auth method."""
+        entry = self.config_entry
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
-        current = self.config_entry.options.get(
+            self._interval = user_input[CONF_CONSOLE_INTERVAL]
+            self._auth_method = user_input[CONF_AUTH_METHOD]
+            if self._auth_method == entry.data[CONF_AUTH_METHOD]:
+                return self._finish()
+            if self._auth_method == AUTH_JWT:
+                return await self.async_step_jwt()
+            return await self.async_step_api_key()
+
+        current = entry.options.get(
             CONF_CONSOLE_INTERVAL, DEFAULT_CONSOLE_UPDATE_INTERVAL
         )
         return self.async_show_form(
@@ -582,9 +599,82 @@ class HeWeatherOptionsFlow(OptionsFlow):
                 {
                     vol.Required(
                         CONF_CONSOLE_INTERVAL, default=current
-                    ): INTERVAL_VALIDATOR
+                    ): INTERVAL_VALIDATOR,
+                    vol.Required(
+                        CONF_AUTH_METHOD, default=entry.data[CONF_AUTH_METHOD]
+                    ): vol.In(AUTH_METHODS),
                 }
             ),
+            description_placeholders={"host": entry.data[CONF_API_HOST]},
+        )
+
+    def _save_credentials(
+        self, auth_method: str, credentials: dict[str, Any]
+    ) -> ConfigFlowResult:
+        """Replace the stored credentials and keep the API Host."""
+        entry = self.config_entry
+        self.hass.config_entries.async_update_entry(
+            entry,
+            data={
+                CONF_API_HOST: entry.data[CONF_API_HOST],
+                CONF_AUTH_METHOD: auth_method,
+                **credentials,
+            },
+        )
+        return self._finish()
+
+    async def async_step_api_key(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for an API KEY when switching authentication."""
+        errors: dict[str, str] = {}
+        entry = self.config_entry
+        if user_input is not None:
+            credentials = {CONF_API_KEY: user_input[CONF_API_KEY]}
+            error = await _async_validate_credentials(
+                self.hass, entry.data[CONF_API_HOST], AUTH_API_KEY, credentials
+            )
+            if error:
+                errors["base"] = error
+            else:
+                return self._save_credentials(AUTH_API_KEY, credentials)
+        return self.async_show_form(
+            step_id="api_key",
+            data_schema=vol.Schema({vol.Required(CONF_API_KEY): str}),
+            errors=errors,
+            description_placeholders={"host": entry.data[CONF_API_HOST]},
+        )
+
+    async def async_step_jwt(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for JWT details when switching authentication."""
+        errors: dict[str, str] = {}
+        entry = self.config_entry
+        if user_input is not None:
+            if not validate_private_key(user_input[CONF_PRIVATE_KEY]):
+                errors[CONF_PRIVATE_KEY] = "invalid_private_key"
+            else:
+                credentials = _credentials_from_input(AUTH_JWT, user_input)
+                error = await _async_validate_credentials(
+                    self.hass, entry.data[CONF_API_HOST], AUTH_JWT, credentials
+                )
+                if error:
+                    errors["base"] = error
+                else:
+                    return self._save_credentials(AUTH_JWT, credentials)
+        return self.async_show_form(
+            step_id="jwt",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_KEY_ID): str,
+                    vol.Required(CONF_DEVELOPER_ID): str,
+                    vol.Required(CONF_PROJECT_ID): str,
+                    vol.Required(CONF_PRIVATE_KEY): str,
+                }
+            ),
+            errors=errors,
+            description_placeholders={"host": entry.data[CONF_API_HOST]},
         )
 
 

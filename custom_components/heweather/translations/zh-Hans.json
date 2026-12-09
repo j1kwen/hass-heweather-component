@@ -120,15 +120,39 @@
   "options": {
     "step": {
       "init": {
-        "title": "控制台轮询",
-        "description": "和风天气侧的财务汇总每小时才更新一次。",
+        "title": "API Host 设置",
+        "description": "API Host：{host}。API Host 不可修改，认证方式及其凭据可以修改。",
         "data": {
-          "console_update_interval": "控制台轮询间隔（秒）"
+          "console_update_interval": "控制台轮询间隔（秒）",
+          "auth_method": "认证方式"
         },
         "data_description": {
-          "console_update_interval": "默认 3600 秒（1 小时）。数据只截止到上一个小时或更早，因此始终存在 1 小时或更长的延迟。"
+          "console_update_interval": "默认 3600 秒（1 小时）。财务数据截止上一小时或更早，至少延迟 1 小时，实际可能更久。",
+          "auth_method": "在 JWT 和 API KEY 之间切换，切换后需要填写对应凭据"
+        }
+      },
+      "api_key": {
+        "title": "API KEY",
+        "description": "API Host：{host}",
+        "data": {
+          "api_key": "API Key"
+        }
+      },
+      "jwt": {
+        "title": "JWT 凭据",
+        "description": "API Host：{host}",
+        "data": {
+          "key_id": "凭据 ID（kid）",
+          "developer_id": "开发者 ID（iss）",
+          "project_id": "项目 ID（sub）",
+          "private_key": "Ed25519 私钥（PEM）"
         }
       }
+    },
+    "error": {
+      "invalid_auth": "凭据被拒绝",
+      "cannot_connect": "无法连接和风天气",
+      "invalid_private_key": "请粘贴有效的 Ed25519 PEM 私钥"
     }
   },
   "config_subentries": {
