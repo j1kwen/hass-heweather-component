@@ -88,13 +88,19 @@ class HeWeatherSensor(CoordinatorEntity[RegionCoordinator], SensorEntity):
             name=self._region.get(CONF_NAME, self._region[CONF_LOCATION]),
             manufacturer="和风天气",
             model=self._region.get(CONF_ID, "region"),
-            sw_version="Web API v7",
+            sw_version="v1 API",
         )
 
     @property
     def native_value(self):
         """Return the sensor state."""
         return (self.coordinator.data or {}).get(self._state_key)
+
+    @property
+    def native_unit_of_measurement(self) -> str | None:
+        """Use the unit reported by the v1 API for pollutant sensors."""
+        data = self.coordinator.data or {}
+        return data.get(f"{self._state_key}_unit", self._attr_native_unit_of_measurement)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

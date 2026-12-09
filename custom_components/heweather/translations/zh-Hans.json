@@ -30,6 +30,26 @@
           "private_key": "Ed25519 私钥（PEM）"
         }
       },
+      "region": {
+        "title": "选择位置类型",
+        "data": {
+          "mode": "位置类型"
+        }
+      },
+      "current_location": {
+        "title": "使用当前位置",
+        "description": "每次更新时从所选实体读取当前经纬度。",
+        "data": {
+          "tracked_entity": "要跟踪的设备或人员",
+          "options": "启用的类型",
+          "disasterlevel": "自然灾害级别",
+          "disastermsg": "灾害预警信息",
+          "update_interval": "轮询间隔（秒）"
+        },
+        "data_description": {
+          "update_interval": "最小 180 秒，默认 600 秒（10 分钟）。设为 180 秒时，单个区域每月约 43,200 次请求，几乎占满全部免费额度。"
+        }
+      },
       "province": {
         "title": "选择省份",
         "data": {
@@ -87,7 +107,9 @@
       "invalid_auth": "凭据验证失败",
       "cannot_connect": "无法连接和风天气",
       "invalid_private_key": "请粘贴有效的 Ed25519 PEM 私钥",
-      "region_already_configured": "该地区已在 Home Assistant 中配置"
+      "region_already_configured": "该地区已在 Home Assistant 中配置",
+      "no_coordinates": "所选实体没有位置坐标",
+      "geo_lookup_failed": "GeoAPI 无法解析该地区"
     },
     "abort": {
       "already_configured": "该 API Host 与凭据已配置",
@@ -116,6 +138,26 @@
         "reconfigure": "修改区域设置"
       },
       "step": {
+        "region": {
+          "title": "选择位置类型",
+          "data": {
+            "mode": "位置类型"
+          }
+        },
+        "current_location": {
+          "title": "使用当前位置",
+          "description": "每次更新时从所选实体读取当前经纬度。",
+          "data": {
+            "tracked_entity": "要跟踪的设备或人员",
+            "options": "启用的类型",
+            "disasterlevel": "自然灾害级别",
+            "disastermsg": "灾害预警信息",
+            "update_interval": "轮询间隔（秒）"
+          },
+          "data_description": {
+            "update_interval": "最小 180 秒，默认 600 秒（10 分钟）。设为 180 秒时，单个区域每月约 43,200 次请求，几乎占满全部免费额度。"
+          }
+        },
         "province": {
           "title": "选择省份",
           "data": {
@@ -146,6 +188,7 @@
         "reconfigure": {
           "title": "修改区域设置",
           "data": {
+            "tracked_entity": "要跟踪的设备或人员",
             "options": "启用的类型",
             "disasterlevel": "自然灾害级别",
             "disastermsg": "灾害预警信息",
@@ -157,7 +200,9 @@
         }
       },
       "error": {
-        "region_already_configured": "该地区已在 Home Assistant 中配置"
+        "region_already_configured": "该地区已在 Home Assistant 中配置",
+        "no_coordinates": "所选实体没有位置坐标",
+        "geo_lookup_failed": "GeoAPI 无法解析该地区"
       },
       "abort": {
         "reconfigure_successful": "区域设置已更新"

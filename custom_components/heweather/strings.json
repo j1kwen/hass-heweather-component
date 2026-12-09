@@ -30,6 +30,26 @@
           "private_key": "Ed25519 private key (PEM)"
         }
       },
+      "region": {
+        "title": "Choose a location type",
+        "data": {
+          "mode": "Location type"
+        }
+      },
+      "current_location": {
+        "title": "Use current location",
+        "description": "Coordinates are read from the selected entity on every update.",
+        "data": {
+          "tracked_entity": "Device or person to track",
+          "options": "Enabled sensors",
+          "disasterlevel": "Warning level",
+          "disastermsg": "Warning details",
+          "update_interval": "Update interval (seconds)"
+        },
+        "data_description": {
+          "update_interval": "Minimum 180 s, default 600 s (10 min). At 180 s one region uses about 43,200 requests/month, nearly the entire free quota."
+        }
+      },
       "province": {
         "title": "Select a province",
         "data": {
@@ -87,7 +107,9 @@
       "invalid_auth": "Credentials rejected",
       "cannot_connect": "Cannot connect to QWeather",
       "invalid_private_key": "Paste a valid Ed25519 PEM private key",
-      "region_already_configured": "This region is already configured in Home Assistant"
+      "region_already_configured": "This region is already configured in Home Assistant",
+      "no_coordinates": "The selected entity has no location coordinates",
+      "geo_lookup_failed": "Could not resolve this location with GeoAPI"
     },
     "abort": {
       "already_configured": "This API Host and credential are already configured",
@@ -116,6 +138,26 @@
         "reconfigure": "Change region settings"
       },
       "step": {
+        "region": {
+          "title": "Choose a location type",
+          "data": {
+            "mode": "Location type"
+          }
+        },
+        "current_location": {
+          "title": "Use current location",
+          "description": "Coordinates are read from the selected entity on every update.",
+          "data": {
+            "tracked_entity": "Device or person to track",
+            "options": "Enabled sensors",
+            "disasterlevel": "Warning level",
+            "disastermsg": "Warning details",
+            "update_interval": "Update interval (seconds)"
+          },
+          "data_description": {
+            "update_interval": "Minimum 180 s, default 600 s (10 min). At 180 s one region uses about 43,200 requests/month, nearly the entire free quota."
+          }
+        },
         "province": {
           "title": "Select a province",
           "data": {
@@ -146,6 +188,7 @@
         "reconfigure": {
           "title": "Change region settings",
           "data": {
+            "tracked_entity": "Device or person to track",
             "options": "Enabled sensors",
             "disasterlevel": "Warning level",
             "disastermsg": "Warning details",
@@ -157,7 +200,9 @@
         }
       },
       "error": {
-        "region_already_configured": "This region is already configured in Home Assistant"
+        "region_already_configured": "This region is already configured in Home Assistant",
+        "no_coordinates": "The selected entity has no location coordinates",
+        "geo_lookup_failed": "Could not resolve this location with GeoAPI"
       },
       "abort": {
         "reconfigure_successful": "Region settings updated"

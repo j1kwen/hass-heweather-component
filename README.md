@@ -4,7 +4,7 @@
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![在 Home Assistant 中添加](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=j1kwen&repository=hass-heweather-component&category=integration)
 
-通过 [和风天气 Web API v7](https://dev.qweather.com/docs/api/) 为 Home Assistant 提供中国地区的实时天气、空气质量与灾害预警传感器。
+通过 [和风天气 v1 API](https://dev.qweather.com/docs/api/) 为 Home Assistant 提供全球经纬度定位的实时天气、空气质量与灾害预警传感器。
 
 > 数据来自和风天气，使用前请阅读并遵守[和风天气开发者许可协议](https://dev.qweather.com/docs/terms/)。
 
@@ -13,6 +13,8 @@
 ## 功能特性
 
 - **JWT 优先**：推荐 Ed25519 JWT 认证，API KEY 仍可使用但官方已宣布逐步限制。
+- **全量使用 v1 接口**：实时天气、实时空气质量、实时天气预警均为 v1 坐标接口；固定城市在配置时用 GeoAPI 把 Location ID 转成经纬度并保存。
+- **支持当前位置**：可跟踪指定的设备/人员实体，每次刷新读取其经纬度；名称固定为「当前位置」，位置可变动。
 - **以 API Host 为单位配置**：一个配置条目对应一个 API Host，区域作为可增删的子条目（Home Assistant config subentry）。
 - **每个区域一个设备**：同一区域的实体自动归到一个设备；另有独立的「账户」设备只展示财务汇总。
 - **可选实体**：按需启用 22 类天气/空气质量/预警实体。
@@ -23,7 +25,7 @@
 
 ## 环境要求
 
-- Home Assistant **2025.2 或更高**（配置子条目功能从该版本引入）。
+- Home Assistant **2025.3 或更高**（配置子条目功能从该版本引入）。
 - [HACS](https://hacs.xyz/)（可选）。
 
 ---
@@ -93,9 +95,9 @@
 
 每个区域每次刷新固定调用 3 个接口：
 
-- `/v7/weather/now` 天气实况
-- `/v7/air/now` 空气质量
-- `/v7/warning/now` 灾害预警
+- `/weather/v1/current/{lat}/{lon}` 实时天气
+- `/airquality/v1/current/{lat}/{lon}` 实时空气质量
+- `/weatheralert/v1/current/{lat}/{lon}` 实时天气预警
 
 轮询间隔**按区域单独设置**，最小 180 秒（3 分钟），默认 600 秒（10 分钟）。每次刷新固定 3 个接口，因此每个区域每月的请求数为：
 
@@ -106,6 +108,8 @@
 ```
 
 **注意：启用或不启用某个传感器不影响请求数**——3 个接口始终都会被调用。想省额度，可以调大轮询间隔（降低刷新频率）或减少区域数量。
+
+配置时还有一次性请求：提交凭据时调用 1 次天气接口验证；添加固定城市时调用 1 次 GeoAPI（`/geo/v2/city/lookup`）把 Location ID 转成经纬度。这些坐标会保存下来，日常轮询**不会**再调用 GeoAPI；「使用当前位置」直接读取 Home Assistant 实体坐标，也不调用 GeoAPI。
 
 ### 账户财务设备
 
@@ -154,8 +158,11 @@
    - JWT：凭据 ID、开发者 ID、项目 ID、私钥。
    - API KEY：Key。
    集成会立即发起 1 次请求验证凭证。
-4. 选择省份 → 城市 → 区/县，并设置启用的传感器、预警级别、预警内容和**轮询间隔**（最小 180 秒，默认 600 秒），完成第一个区域。
-5. 后续在集成卡片的区域子条目上点「添加区域」「修改区域设置」或删除区域；每个区域的轮询间隔互不影响。
+4. 选择**位置类型**：
+   - **选择城市**：省份 → 城市 → 区/县，集成用 GeoAPI 把 Location ID 转成经纬度并保存。
+   - **使用当前位置**：选择要跟踪的设备或人员实体；每次刷新读取其经纬度，设备名称固定为「当前位置」。
+   然后设置启用的传感器、预警级别、预警内容和**轮询间隔**（最小 180 秒，默认 600 秒），完成第一个区域。
+5. 后续在集成卡片的区域子条目上点「添加区域」「修改区域设置」或删除区域；每个区域的轮询间隔互不影响。当前位置也支持重新配置跟踪实体。
 6. 在集成卡片的「配置」中可调整该 API Host 的**控制台轮询间隔**（默认 3600 秒），修改后会自动重载。
 
 ### 配置参数
@@ -165,7 +172,9 @@
 | API Host | 控制台 → 设置中的独立域名，添加后不可改 |
 | 认证方式 | JWT（推荐）或 API KEY；可在「重新认证」中修改 |
 | 凭据 ID / 开发者 ID / 项目 ID / 私钥 | JWT 认证所需，见上文 |
-| 区域 | 省/市/区县，Location ID 来自 [qwd/LocationList](https://github.com/qwd/LocationList) |
+| 位置类型 | 固定城市或使用当前位置 |
+| 区域 | 省/市/区县，Location ID 来自 [qwd/LocationList](https://github.com/qwd/LocationList)，配置时经 GeoAPI 转为经纬度保存 |
+| 跟踪实体 | 「使用当前位置」时选择的设备/人员实体，坐标随其实时位置变化 |
 | 启用的类型 | 决定创建哪些传感器实体 |
 | 自然灾害级别 | 只展示该级别及以上预警：1=标准 … 6=极端 |
 | 灾害预警信息 | 保留「标题+正文」或「仅标题」 |
@@ -176,7 +185,7 @@
 
 ## 传感器实体
 
-区域设备实体 ID：`sensor.<区域前缀>_<类型>`。类型包括：`temprature`、`humidity`、`feelsLike`、`text`、`precip`、`windDir`、`windScale`、`windSpeed`、`dew`、`pressure`、`vis`、`cloud`、`category`、`level`、`primary`、`qlty`、`pm25`、`pm10`、`no2`、`so2`、`co`、`o3`、`disaster_warn`。
+区域设备实体 ID：`sensor.<区域前缀>_<类型>`。「使用当前位置」的区域前缀固定为 `current_location`，例如 `sensor.current_location_temperature`，与固定城市采用相同的命名规则。类型包括：`temprature`、`humidity`、`feelsLike`、`text`、`precip`、`windDir`、`windScale`、`windSpeed`、`dew`、`pressure`、`vis`、`cloud`、`category`、`level`、`primary`、`qlty`、`pm25`、`pm10`、`no2`、`so2`、`co`、`o3`、`disaster_warn`。
 
 账户设备实体：
 
@@ -196,6 +205,7 @@
 
 - 认证方式设为 **API KEY**，API Host 设为旧公共域名 `devapi.qweather.com`（老配置中没有 Host 信息）。
 - 每个旧区域变成一个区域子条目，设备与实体 ID 保持不变。
+- 启动时通过 GeoAPI 把旧 Location ID 转成经纬度并写入子条目；若 GeoAPI 暂时不可用，迁移会在下次启动重试，期间不会加载该配置。
 - 迁移后 API Host 同样锁定；如需使用自己的 API Host，请删除后重新添加。
 
 迁移不需要人工干预，也不会丢失历史数据。
@@ -205,7 +215,6 @@
 ## 已知限制
 
 - 只提供实况、空气质量和预警，没有逐小时/逐日预报。
-- 使用 Web API v7 城市接口（官方已标注将废弃），未来可能需要迁移到 v1 坐标接口。
 - 控制台 API 数据有约 1 小时延迟，且需要在凭据设置中单独开启权限。
 - 区域全局唯一，同一地区不能在多个配置中重复添加。
 

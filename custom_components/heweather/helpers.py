@@ -7,8 +7,19 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import CONF_ID, CONF_LOCATION, DOMAIN, SUBENTRY_REGION
+from .api import QWeatherClient
+from .const import (
+    CONF_API_HOST,
+    CONF_AUTH_METHOD,
+    CONF_ID,
+    CONF_LOCATION,
+    CONF_TRACKED_ENTITY,
+    CURRENT_LOCATION_ID,
+    DOMAIN,
+    SUBENTRY_REGION,
+)
 
 _SLUG_RE = re.compile(r"[^a-z0-9_]+")
 
@@ -20,6 +31,8 @@ def slugify(value: str) -> str:
 
 def region_prefix(data: dict[str, Any]) -> str:
     """Return the entity id prefix used for a region."""
+    if data.get(CONF_TRACKED_ENTITY) or data.get(CONF_LOCATION) == CURRENT_LOCATION_ID:
+        return CURRENT_LOCATION_ID
     if custom_id := data.get(CONF_ID):
         return slugify(str(custom_id))
     return f"loc_{data.get(CONF_LOCATION, 'unknown')}"
@@ -67,6 +80,20 @@ def validate_private_key(key: str) -> bool:
 def normalize_private_key(key: str) -> str:
     """Restore newlines when a PEM key was pasted into a single-line field."""
     return key.strip().replace("\\n", "\n")
+
+
+def client_from_data(hass: HomeAssistant, data: dict[str, Any]) -> QWeatherClient:
+    """Build an API client from config entry data."""
+    return QWeatherClient(
+        async_get_clientsession(hass),
+        data[CONF_API_HOST],
+        data[CONF_AUTH_METHOD],
+        {
+            key: value
+            for key, value in data.items()
+            if key not in (CONF_API_HOST, CONF_AUTH_METHOD)
+        },
+    )
 
 
 def config_entry_by_host(hass: HomeAssistant, api_host: str) -> ConfigEntry | None:

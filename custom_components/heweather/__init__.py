@@ -6,6 +6,7 @@ import asyncio
 from dataclasses import dataclass
 import logging
 from types import MappingProxyType
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.const import Platform
@@ -15,9 +16,12 @@ from homeassistant.exceptions import (
     ConfigEntryError,
     ConfigEntryNotReady,
 )
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import HeWeatherAuthError, HeWeatherConnectionError, QWeatherClient
+from .api import (
+    HeWeatherConnectionError,
+    HeWeatherPermissionError,
+    QWeatherClient,
+)
 from .const import (
     AUTH_API_KEY,
     CONF_API_HOST,
@@ -26,8 +30,10 @@ from .const import (
     CONF_DISASTERLEVEL,
     CONF_DISASTERMSG,
     CONF_ID,
+    CONF_LATITUDE,
     CONF_LOCATION,
     CONF_LOCATION_NAME,
+    CONF_LONGITUDE,
     CONF_NAME,
     CONF_OPTIONS,
     CONF_UPDATE_INTERVAL,
@@ -38,6 +44,7 @@ from .const import (
     VERSION,
 )
 from .coordinator import ConsoleCoordinator, RegionCoordinator
+from .helpers import client_from_data
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -58,17 +65,7 @@ type HeWeatherConfigEntry = ConfigEntry[HeWeatherRuntimeData]
 
 def _create_client(entry: ConfigEntry, hass: HomeAssistant) -> QWeatherClient:
     """Create an API client from a config entry."""
-    credentials = {
-        key: value
-        for key, value in entry.data.items()
-        if key not in (CONF_API_HOST, CONF_AUTH_METHOD)
-    }
-    return QWeatherClient(
-        async_get_clientsession(hass),
-        entry.data[CONF_API_HOST],
-        entry.data[CONF_AUTH_METHOD],
-        credentials,
-    )
+    return client_from_data(hass, dict(entry.data))
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: HeWeatherConfigEntry) -> bool:
@@ -118,10 +115,28 @@ async def async_unload_entry(hass: HomeAssistant, entry: HeWeatherConfigEntry) -
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
+async def _async_add_coordinates(
+    client: QWeatherClient, region: dict
+) -> dict[str, Any]:
+    """Resolve a stored Location ID to coordinates with GeoAPI."""
+    location = region.get(CONF_LOCATION)
+    try:
+        geo = await client.async_geo_lookup(str(location))
+    except (HeWeatherConnectionError, HeWeatherPermissionError, ValueError) as err:
+        raise ConfigEntryError(
+            f"Could not resolve GeoAPI coordinates for {location}: {err}"
+        ) from err
+    return {
+        **region,
+        CONF_LATITUDE: geo["lat"],
+        CONF_LONGITUDE: geo["lon"],
+    }
+
+
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Migrate a version 1 (one entry per region) entry to version 2."""
-    if entry.version >= VERSION:
-        return True
+    """Migrate legacy entries and v2.1 regions to v1 coordinate-based APIs."""
+    if entry.version > VERSION:
+        return False
 
     if entry.version == 1:
         old = dict(entry.data)
@@ -140,6 +155,9 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             CONF_LOCATION_NAME: old.get(CONF_LOCATION_NAME),
             CONF_UPDATE_INTERVAL: DEFAULT_UPDATE_INTERVAL,
         }
+        region_data = await _async_add_coordinates(
+            client_from_data(hass, new_data), region_data
+        )
         hass.config_entries.async_update_entry(
             entry,
             data=new_data,
@@ -147,17 +165,28 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             minor_version=MINOR_VERSION,
             unique_id=f"{LEGACY_API_HOST}|{old.get('key', '')}|{old.get(CONF_LOCATION)}",
         )
-        try:
-            hass.config_entries.async_add_subentry(
-                entry,
-                ConfigSubentry(
-                    data=MappingProxyType(region_data),
-                    subentry_type=SUBENTRY_REGION,
-                    title=str(old.get(CONF_NAME) or old.get(CONF_LOCATION)),
-                    unique_id=str(old.get(CONF_LOCATION)),
-                ),
-            )
-        except Exception as err:  # pragma: no cover - defensive
-            raise ConfigEntryError(f"Could not migrate region: {err}") from err
-        _LOGGER.info("Migrated HeFeng Weather entry %s to version 2", entry.entry_id)
+        hass.config_entries.async_add_subentry(
+            entry,
+            ConfigSubentry(
+                data=MappingProxyType(region_data),
+                subentry_type=SUBENTRY_REGION,
+                title=str(old.get(CONF_NAME) or old.get(CONF_LOCATION)),
+                unique_id=str(old.get(CONF_LOCATION)),
+            ),
+        )
+        _LOGGER.info("Migrated legacy HeFeng Weather entry to v1 APIs")
+        return True
+
+    if entry.version == VERSION and entry.minor_version < MINOR_VERSION:
+        client = _create_client(entry, hass)
+        for subentry in list(entry.get_subentries_of_type(SUBENTRY_REGION)):
+            data = dict(subentry.data)
+            if CONF_LATITUDE in data or CONF_LONGITUDE in data:
+                continue
+            if not data.get(CONF_LOCATION):
+                continue
+            data = await _async_add_coordinates(client, data)
+            hass.config_entries.async_update_subentry(entry, subentry, data=data)
+        hass.config_entries.async_update_entry(entry, minor_version=MINOR_VERSION)
+        _LOGGER.info("Migrated HeFeng Weather regions to v1 APIs")
     return True

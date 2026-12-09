@@ -19,6 +19,8 @@ from homeassistant.config_entries import (
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import homeassistant.helpers.config_validation as cv
+from homeassistant.helpers.location import find_coordinates
+from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig
 
 from .api import (
     HeWeatherAuthError,
@@ -39,16 +41,21 @@ from .const import (
     CONF_DISASTERMSG,
     CONF_ID,
     CONF_KEY_ID,
+    CONF_LATITUDE,
     CONF_LOCATION,
     CONF_LOCATION_NAME,
+    CONF_LONGITUDE,
     CONF_NAME,
     CONF_OPTIONS,
     CONF_PRIVATE_KEY,
     CONF_PROJECT_ID,
+    CONF_TRACKED_ENTITY,
     CONF_UPDATE_INTERVAL,
     CONFIG_DISASTER_LEVEL,
     CONFIG_DISASTER_MSG,
     CONFIG_OPTIONS,
+    CURRENT_LOCATION_ID,
+    CURRENT_LOCATION_NAME,
     DEFAULT_CONSOLE_UPDATE_INTERVAL,
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
@@ -58,6 +65,7 @@ from .const import (
     VERSION,
 )
 from .helpers import (
+    client_from_data,
     normalize_private_key,
     region_conflict,
     region_prefix,
@@ -73,6 +81,30 @@ LOCATION_URL = (
 INTERVAL_VALIDATOR = vol.All(
     vol.Coerce(int), vol.Range(min=MIN_UPDATE_INTERVAL, max=86400)
 )
+
+LOCATION_MODES = {
+    "city": "选择城市",
+    "current_location": "使用当前位置",
+}
+
+TRACKED_ENTITY_SELECTOR = EntitySelector(
+    EntitySelectorConfig(domain=["device_tracker", "person"])
+)
+
+
+def _has_coordinates(hass, entity_id: str) -> bool:
+    """Return whether an entity currently exposes usable coordinates."""
+    resolved = find_coordinates(hass, entity_id)
+    if not resolved:
+        return False
+    parts = str(resolved).split(",")
+    if len(parts) != 2:
+        return False
+    try:
+        float(parts[0]), float(parts[1])
+    except ValueError:
+        return False
+    return True
 
 
 def _handle_node(dic: dict, *args: str) -> tuple[Any, str]:
@@ -152,17 +184,67 @@ def _credential_id(auth_method: str, credentials: dict[str, Any]) -> str:
     return credentials[CONF_API_KEY]
 
 
+def _region_settings_schema() -> dict:
+    """Return the shared region settings fields."""
+    return {
+        vol.Required(CONF_OPTIONS, default=list(CONFIG_OPTIONS)): cv.multi_select(
+            CONFIG_OPTIONS
+        ),
+        vol.Required(CONF_DISASTERLEVEL, default="3"): vol.In(CONFIG_DISASTER_LEVEL),
+        vol.Required(CONF_DISASTERMSG, default="allmsg"): vol.In(CONFIG_DISASTER_MSG),
+        vol.Required(
+            CONF_UPDATE_INTERVAL, default=DEFAULT_UPDATE_INTERVAL
+        ): INTERVAL_VALIDATOR,
+    }
+
+
 class RegionFlowMixin:
-    """Shared steps for selecting a Chinese province/city/district."""
+    """Shared steps for configuring a fixed city or the current location."""
 
     _location_data: dict
     _region_input: dict[str, Any]
+    _client: QWeatherClient
 
     async def async_step_region(self, user_input=None):
-        """Load the city list and start region selection."""
-        self._location_data = await _async_get_location_data(self.hass)
-        self._region_input = {}
-        return await self.async_step_province(user_input)
+        """Choose between a fixed city and the current location."""
+        if user_input is not None:
+            if user_input["mode"] == "current_location":
+                return await self.async_step_current_location()
+            self._location_data = await _async_get_location_data(self.hass)
+            self._region_input = {}
+            return await self.async_step_province()
+        return self.async_show_form(
+            step_id="region",
+            data_schema=vol.Schema(
+                {vol.Required("mode", default="city"): vol.In(LOCATION_MODES)}
+            ),
+        )
+
+    async def async_step_current_location(self, user_input=None):
+        """Configure a region that follows a tracked device or person."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if not _has_coordinates(self.hass, str(user_input[CONF_TRACKED_ENTITY])):
+                errors[CONF_TRACKED_ENTITY] = "no_coordinates"
+            elif region_conflict(self.hass, CURRENT_LOCATION_ID, CURRENT_LOCATION_ID):
+                errors["base"] = "region_already_configured"
+            else:
+                self._region_input = {
+                    **user_input,
+                    CONF_LOCATION: CURRENT_LOCATION_ID,
+                    CONF_NAME: CURRENT_LOCATION_NAME,
+                    CONF_ID: CURRENT_LOCATION_ID,
+                    CONF_LOCATION_NAME: CURRENT_LOCATION_NAME,
+                }
+                return await self._async_finish_region()
+        return self.async_show_form(
+            step_id="current_location",
+            data_schema=vol.Schema(
+                {vol.Required(CONF_TRACKED_ENTITY): TRACKED_ENTITY_SELECTOR}
+                | _region_settings_schema()
+            ),
+            errors=errors,
+        )
 
     async def async_step_province(self, user_input=None):
         """Select a province and region options."""
@@ -172,14 +254,7 @@ class RegionFlowMixin:
             return await self.async_step_city()
         schema = {
             vol.Required(CONF_LOCATION): vol.In(_get_dict_map(self._location_data)),
-            vol.Required(CONF_OPTIONS, default=list(CONFIG_OPTIONS)): cv.multi_select(
-                CONFIG_OPTIONS
-            ),
-            vol.Required(CONF_DISASTERLEVEL, default="3"): vol.In(CONFIG_DISASTER_LEVEL),
-            vol.Required(CONF_DISASTERMSG, default="allmsg"): vol.In(CONFIG_DISASTER_MSG),
-            vol.Required(
-                CONF_UPDATE_INTERVAL, default=DEFAULT_UPDATE_INTERVAL
-            ): INTERVAL_VALIDATOR,
+            **_region_settings_schema(),
         }
         return self.async_show_form(
             step_id="province", data_schema=vol.Schema(schema)
@@ -203,7 +278,7 @@ class RegionFlowMixin:
         )
 
     async def async_step_district(self, user_input=None):
-        """Select a district and finish the region configuration."""
+        """Select a district, resolve coordinates and finish configuration."""
         user_input = user_input or {}
         province = self._region_input[CONF_LOCATION]
         city = user_input.get("city", self._region_input.get("city"))
@@ -238,6 +313,20 @@ class RegionFlowMixin:
                 },
             )
 
+        try:
+            geo = await self._client.async_geo_lookup(location)
+        except (HeWeatherConnectionError, HeWeatherPermissionError, ValueError):
+            return self.async_show_form(
+                step_id="district",
+                data_schema=vol.Schema(
+                    {vol.Required("district"): vol.In(_get_dict_map(district_data))}
+                ),
+                errors={"base": "geo_lookup_failed"},
+                description_placeholders={
+                    "tip": f"{self._region_input['province_name']}-{city_name}"
+                },
+            )
+
         self._region_input.update(
             {
                 CONF_LOCATION: location,
@@ -246,6 +335,8 @@ class RegionFlowMixin:
                 CONF_LOCATION_NAME: (
                     f"{self._region_input['province_name']}-{city_name}-{district_name}"
                 ),
+                CONF_LATITUDE: geo["lat"],
+                CONF_LONGITUDE: geo["lon"],
             }
         )
         return await self._async_finish_region()
@@ -263,6 +354,7 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
         self._auth_method: str = AUTH_JWT
         self._location_data: dict = {}
         self._region_input: dict[str, Any] = {}
+        self._client: QWeatherClient | None = None
 
     @classmethod
     @callback
@@ -320,6 +412,14 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
                 errors["base"] = error
             else:
                 self._api_input.update(credentials)
+                self._client = client_from_data(
+                    self.hass,
+                    {
+                        CONF_API_HOST: self._api_input[CONF_API_HOST],
+                        CONF_AUTH_METHOD: AUTH_API_KEY,
+                        **credentials,
+                    },
+                )
                 return await self.async_step_region()
         return self.async_show_form(
             step_id="api_key",
@@ -344,6 +444,14 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
                     errors["base"] = error
                 else:
                     self._api_input.update(credentials)
+                    self._client = client_from_data(
+                        self.hass,
+                        {
+                            CONF_API_HOST: self._api_input[CONF_API_HOST],
+                            CONF_AUTH_METHOD: AUTH_JWT,
+                            **credentials,
+                        },
+                    )
                     return await self.async_step_region()
         return self.async_show_form(
             step_id="jwt",
@@ -508,39 +616,47 @@ class RegionSubentryFlow(ConfigSubentryFlow, RegionFlowMixin):
         """Initialize the subentry flow."""
         self._location_data: dict = {}
         self._region_input: dict[str, Any] = {}
+        self._client: QWeatherClient | None = None
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
         """Add a region."""
+        self._client = client_from_data(self.hass, dict(self._get_entry().data))
         return await self.async_step_region(user_input)
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
-        """Change sensors and warning settings for an existing region."""
+        """Change settings for an existing region."""
         entry = self._get_entry()
         subentry = self._get_reconfigure_subentry()
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return self.async_update_reload_and_abort(
-                entry, subentry, data_updates=user_input
-            )
+            if CONF_TRACKED_ENTITY in user_input and not _has_coordinates(
+                self.hass, str(user_input[CONF_TRACKED_ENTITY])
+            ):
+                errors[CONF_TRACKED_ENTITY] = "no_coordinates"
+            else:
+                return self.async_update_reload_and_abort(
+                    entry, subentry, data_updates=user_input
+                )
+        schema = {
+            vol.Required(CONF_OPTIONS): cv.multi_select(CONFIG_OPTIONS),
+            vol.Required(CONF_DISASTERLEVEL): vol.In(CONFIG_DISASTER_LEVEL),
+            vol.Required(CONF_DISASTERMSG): vol.In(CONFIG_DISASTER_MSG),
+            vol.Required(
+                CONF_UPDATE_INTERVAL, default=DEFAULT_UPDATE_INTERVAL
+            ): INTERVAL_VALIDATOR,
+        }
+        if subentry.data.get(CONF_TRACKED_ENTITY):
+            schema[vol.Required(CONF_TRACKED_ENTITY)] = TRACKED_ENTITY_SELECTOR
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(
-                    {
-                        vol.Required(CONF_OPTIONS): cv.multi_select(CONFIG_OPTIONS),
-                        vol.Required(CONF_DISASTERLEVEL): vol.In(CONFIG_DISASTER_LEVEL),
-                        vol.Required(CONF_DISASTERMSG): vol.In(CONFIG_DISASTER_MSG),
-                        vol.Required(
-                            CONF_UPDATE_INTERVAL,
-                            default=DEFAULT_UPDATE_INTERVAL,
-                        ): INTERVAL_VALIDATOR,
-                    }
-                ),
-                subentry.data,
+                vol.Schema(schema), subentry.data
             ),
+            errors=errors,
         )
 
     async def _async_finish_region(self) -> SubentryFlowResult:

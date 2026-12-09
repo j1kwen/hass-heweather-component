@@ -20,13 +20,16 @@ from .const import (
     CONF_PROJECT_ID,
     ENDPOINT_AIR,
     ENDPOINT_FINANCE,
+    ENDPOINT_GEO,
     ENDPOINT_WARNING,
     ENDPOINT_WEATHER,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
-TEST_LOCATION = "101010100"
+# Used only to validate credentials before a region is configured.
+VALIDATION_LATITUDE = "39.90"
+VALIDATION_LONGITUDE = "116.40"
 JWT_LIFETIME = 900
 JWT_EARLY_REFRESH = 60
 
@@ -140,20 +143,46 @@ class QWeatherClient:
         return data
 
     async def async_validate(self) -> None:
-        """Validate credentials with a single weather request."""
-        await self._request(ENDPOINT_WEATHER, {"location": TEST_LOCATION})
+        """Validate credentials with a single v1 weather request."""
+        await self.async_get_weather(VALIDATION_LATITUDE, VALIDATION_LONGITUDE)
 
-    async def async_get_weather(self, location: str) -> dict[str, Any]:
-        """Return current weather."""
-        return await self._request(ENDPOINT_WEATHER, {"location": location})
+    @staticmethod
+    def _coordinates(latitude: Any, longitude: Any) -> tuple[str, str]:
+        """Return coordinates accepted by the v1 endpoints (max 2 decimals)."""
+        return f"{float(latitude):.2f}", f"{float(longitude):.2f}"
 
-    async def async_get_air(self, location: str) -> dict[str, Any]:
-        """Return current air quality."""
-        return await self._request(ENDPOINT_AIR, {"location": location})
+    async def async_geo_lookup(self, location: str) -> dict[str, Any]:
+        """Resolve a Location ID to coordinates with GeoAPI."""
+        data = await self._request(ENDPOINT_GEO, {"location": location, "number": "1"})
+        locations = data.get("location") or []
+        if not locations:
+            raise HeWeatherConnectionError(f"No GeoAPI result for {location}")
+        result = locations[0]
+        latitude, longitude = self._coordinates(
+            result.get("lat", ""), result.get("lon", "")
+        )
+        return {**result, "lat": latitude, "lon": longitude}
 
-    async def async_get_warning(self, location: str) -> dict[str, Any]:
-        """Return current weather warnings."""
-        return await self._request(ENDPOINT_WARNING, {"location": location})
+    async def async_get_weather(
+        self, latitude: Any, longitude: Any
+    ) -> dict[str, Any]:
+        """Return current weather for a coordinate."""
+        lat, lon = self._coordinates(latitude, longitude)
+        return await self._request(
+            ENDPOINT_WEATHER.format(latitude=lat, longitude=lon)
+        )
+
+    async def async_get_air(self, latitude: Any, longitude: Any) -> dict[str, Any]:
+        """Return current air quality for a coordinate."""
+        lat, lon = self._coordinates(latitude, longitude)
+        return await self._request(ENDPOINT_AIR.format(latitude=lat, longitude=lon))
+
+    async def async_get_warning(
+        self, latitude: Any, longitude: Any
+    ) -> dict[str, Any]:
+        """Return current weather alerts for a coordinate."""
+        lat, lon = self._coordinates(latitude, longitude)
+        return await self._request(ENDPOINT_WARNING.format(latitude=lat, longitude=lon))
 
     async def async_get_finance(self) -> dict[str, Any]:
         """Return the account finance summary."""

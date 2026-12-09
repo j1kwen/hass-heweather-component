@@ -5,18 +5,18 @@ from __future__ import annotations
 from homeassistant.const import (
     UnitOfDensity,
     UnitOfLength,
+    UnitOfPrecipitationDepth,
     UnitOfPressure,
     UnitOfRatio,
     UnitOfSpeed,
     UnitOfTemperature,
-    UnitOfVolumetricFlux,
 )
 
 DOMAIN = "heweather"
 
 # Config entry versions
 VERSION = 2
-MINOR_VERSION = 1
+MINOR_VERSION = 2
 LEGACY_API_HOST = "devapi.qweather.com"
 
 # Config keys
@@ -36,6 +36,12 @@ CONF_DISASTERMSG = "disastermsg"
 CONF_LOCATION_NAME = "location_name"
 CONF_UPDATE_INTERVAL = "update_interval"
 CONF_CONSOLE_INTERVAL = "console_update_interval"
+CONF_LATITUDE = "latitude"
+CONF_LONGITUDE = "longitude"
+CONF_TRACKED_ENTITY = "tracked_entity"
+
+CURRENT_LOCATION_ID = "current_location"
+CURRENT_LOCATION_NAME = "当前位置"
 
 AUTH_JWT = "jwt"
 AUTH_API_KEY = "api_key"
@@ -52,9 +58,10 @@ DEFAULT_UPDATE_INTERVAL = 600
 DEFAULT_CONSOLE_UPDATE_INTERVAL = 3600
 
 # Endpoints
-ENDPOINT_WEATHER = "/v7/weather/now"
-ENDPOINT_AIR = "/v7/air/now"
-ENDPOINT_WARNING = "/v7/warning/now"
+ENDPOINT_GEO = "/geo/v2/city/lookup"
+ENDPOINT_WEATHER = "/weather/v1/current/{latitude}/{longitude}"
+ENDPOINT_AIR = "/airquality/v1/current/{latitude}/{longitude}"
+ENDPOINT_WARNING = "/weatheralert/v1/current/{latitude}/{longitude}"
 ENDPOINT_FINANCE = "/finance/v1/summary"
 
 ATTR_UPDATE_TIME = "更新时间"
@@ -101,16 +108,32 @@ CONFIG_DISASTER_MSG = {
 }
 
 DISASTER_LEVEL = {
-    "Missing": 0,
-    "Cancel": 0,
-    "None": 0,
-    "Unknown": 0,
-    "Standard": 1,
-    "Minor": 2,
-    "Moderate": 3,
-    "Major": 4,
-    "Severe": 5,
-    "Extreme": 6,
+    "unknown": 0,
+    "minor": 1,
+    "moderate": 3,
+    "severe": 5,
+    "extreme": 6,
+}
+
+COMPASS_DIRECTIONS = {
+    "n": "北",
+    "nne": "北东北",
+    "ne": "东北",
+    "ene": "东东北",
+    "e": "东",
+    "ese": "东东南",
+    "se": "东南",
+    "sse": "南东南",
+    "s": "南",
+    "ssw": "南西南",
+    "sw": "西南",
+    "wsw": "西西南",
+    "w": "西",
+    "wnw": "西西北",
+    "nw": "西北",
+    "nnw": "北西北",
+    "vrb": "风向不定",
+    "none": "无风",
 }
 
 # Sensor definitions: option -> (state key, name, icon, unit)
@@ -119,7 +142,7 @@ OPTIONS = {
     "humidity": ["humidity", "室外湿度", "mdi:water-percent", UnitOfRatio.PERCENTAGE],
     "feelsLike": ["feelsLike", "体感温度", "mdi:home-thermometer", UnitOfTemperature.CELSIUS],
     "text": ["text", "天气描述", "mdi:weather-sunny", " "],
-    "precip": ["precip", "小时降水量", "mdi:weather-rainy", UnitOfVolumetricFlux.MILLIMETERS_PER_HOUR],
+    "precip": ["precip", "小时累计降水量", "mdi:weather-rainy", UnitOfPrecipitationDepth.MILLIMETERS],
     "windDir": ["windDir", "风向", "mdi:windsock", " "],
     "windScale": ["windScale", "风力等级", "mdi:weather-windy", " "],
     "windSpeed": ["windSpeed", "风速", "mdi:weather-windy", UnitOfSpeed.KILOMETERS_PER_HOUR],
