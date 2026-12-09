@@ -19,13 +19,15 @@ from .api import (
     QWeatherClient,
 )
 from .const import (
+    CONF_CONSOLE_INTERVAL,
     CONF_DISASTERLEVEL,
     CONF_DISASTERMSG,
     CONF_LOCATION,
-    CONSOLE_UPDATE_INTERVAL,
+    CONF_UPDATE_INTERVAL,
+    DEFAULT_CONSOLE_UPDATE_INTERVAL,
+    DEFAULT_UPDATE_INTERVAL,
     DISASTER_LEVEL,
     DOMAIN,
-    UPDATE_INTERVAL,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -58,7 +60,9 @@ class RegionCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             hass,
             _LOGGER,
             name=f"{DOMAIN}_{region[CONF_LOCATION]}",
-            update_interval=timedelta(seconds=UPDATE_INTERVAL),
+            update_interval=timedelta(
+                seconds=region.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL)
+            ),
         )
 
     async def _async_update_data(self) -> dict[str, Any]:
@@ -127,7 +131,7 @@ class RegionCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
 
 class ConsoleCoordinator(DataUpdateCoordinator[dict[str, Any]]):
-    """Poll finance summary and request statistics for the account."""
+    """Poll the finance summary for the account."""
 
     def __init__(
         self,
@@ -137,20 +141,20 @@ class ConsoleCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     ) -> None:
         """Initialize the console coordinator."""
         self.client = client
+        interval = entry.options.get(
+            CONF_CONSOLE_INTERVAL, DEFAULT_CONSOLE_UPDATE_INTERVAL
+        )
         super().__init__(
             hass,
             _LOGGER,
             name=f"{DOMAIN}_console_{entry.entry_id}",
-            update_interval=timedelta(seconds=CONSOLE_UPDATE_INTERVAL),
+            update_interval=timedelta(seconds=interval),
         )
 
     async def _async_update_data(self) -> dict[str, Any]:
-        """Fetch finance and stats, degrading gracefully without permission."""
+        """Fetch the finance summary, degrading gracefully without permission."""
         try:
-            finance, stats = await asyncio.gather(
-                self.client.async_get_finance(),
-                self.client.async_get_stats(),
-            )
+            finance = await self.client.async_get_finance()
         except HeWeatherPermissionError:
             return {"available": False}
         except HeWeatherAuthError as err:
@@ -159,21 +163,10 @@ class ConsoleCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise UpdateFailed(str(err)) from err
 
         charges = finance.get("accruedCharges", {})
-        success: dict[str, int] = {}
-        errors: dict[str, int] = {}
-        for item in stats.get("success", []):
-            success[item.get("api", "")] = sum(item.get("hours", []))
-        for item in stats.get("errors", []):
-            errors[item.get("api", "")] = sum(item.get("hours", []))
-
         return {
             "available": True,
-            "asOf": finance.get("asOf") or stats.get("asOf"),
+            "asOf": finance.get("asOf"),
             "balance": _num(finance.get("balance")),
             "accrued_this_month": _num(charges.get("thisMonth")),
             "accrued_previous_day": _num(charges.get("previousDay")),
-            "requests_24h": sum(success.values()),
-            "errors_24h": sum(errors.values()),
-            "requests_by_api": success,
-            "errors_by_api": errors,
         }

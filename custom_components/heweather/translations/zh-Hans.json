@@ -36,7 +36,11 @@
           "location": "省份",
           "options": "启用的类型",
           "disasterlevel": "自然灾害级别",
-          "disastermsg": "灾害预警信息"
+          "disastermsg": "灾害预警信息",
+          "update_interval": "轮询间隔（秒）"
+        },
+        "data_description": {
+          "update_interval": "最小 180 秒，默认 600 秒（10 分钟）。设为 180 秒时，单个区域每月约 43,200 次请求，几乎占满全部免费额度。"
         }
       },
       "city": {
@@ -90,6 +94,20 @@
       "reauth_successful": "认证信息已更新"
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "控制台轮询",
+        "description": "和风天气侧的财务汇总每小时才更新一次。",
+        "data": {
+          "console_update_interval": "控制台轮询间隔（秒）"
+        },
+        "data_description": {
+          "console_update_interval": "默认 3600 秒（1 小时）。数据只截止到上一个小时或更早，因此始终存在 1 小时或更长的延迟。"
+        }
+      }
+    }
+  },
   "config_subentries": {
     "region": {
       "entry_type": "区域",
@@ -104,7 +122,11 @@
             "location": "省份",
             "options": "启用的类型",
             "disasterlevel": "自然灾害级别",
-            "disastermsg": "灾害预警信息"
+            "disastermsg": "灾害预警信息",
+            "update_interval": "轮询间隔（秒）"
+          },
+          "data_description": {
+            "update_interval": "最小 180 秒，默认 600 秒（10 分钟）。设为 180 秒时，单个区域每月约 43,200 次请求，几乎占满全部免费额度。"
           }
         },
         "city": {
@@ -126,7 +148,11 @@
           "data": {
             "options": "启用的类型",
             "disasterlevel": "自然灾害级别",
-            "disastermsg": "灾害预警信息"
+            "disastermsg": "灾害预警信息",
+            "update_interval": "轮询间隔（秒）"
+          },
+          "data_description": {
+            "update_interval": "最小 180 秒，默认 600 秒（10 分钟）。设为 180 秒时，单个区域每月约 43,200 次请求，几乎占满全部免费额度。"
           }
         }
       },

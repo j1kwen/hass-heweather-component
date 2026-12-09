@@ -107,7 +107,7 @@ class HeWeatherSensor(CoordinatorEntity[RegionCoordinator], SensorEntity):
 
 
 class ConsoleSensor(CoordinatorEntity[ConsoleCoordinator], SensorEntity):
-    """A finance or request statistics sensor for the API Host account."""
+    """A finance sensor for the API Host account."""
 
     _attr_has_entity_name = True
 
@@ -148,16 +148,8 @@ class ConsoleSensor(CoordinatorEntity[ConsoleCoordinator], SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Return detailed per-API request counters and data timestamp."""
-        data = self.coordinator.data or {}
-        if self._key == "requests_24h":
-            return {
-                "as_of": data.get("asOf"),
-                **data.get("requests_by_api", {}),
-            }
-        if self._key == "errors_24h":
-            return {
-                "as_of": data.get("asOf"),
-                **data.get("errors_by_api", {}),
-            }
-        return {"as_of": data.get("asOf"), "attribution": ATTRIBUTION}
+        """Return the data timestamp for finance sensors."""
+        return {
+            "as_of": (self.coordinator.data or {}).get("asOf"),
+            "attribution": ATTRIBUTION,
+        }

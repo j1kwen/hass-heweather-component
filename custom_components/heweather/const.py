@@ -34,6 +34,8 @@ CONF_OPTIONS = "options"
 CONF_DISASTERLEVEL = "disasterlevel"
 CONF_DISASTERMSG = "disastermsg"
 CONF_LOCATION_NAME = "location_name"
+CONF_UPDATE_INTERVAL = "update_interval"
+CONF_CONSOLE_INTERVAL = "console_update_interval"
 
 AUTH_JWT = "jwt"
 AUTH_API_KEY = "api_key"
@@ -44,16 +46,16 @@ AUTH_METHODS = {
 
 SUBENTRY_REGION = "region"
 
-# Update intervals
-UPDATE_INTERVAL = 600
-CONSOLE_UPDATE_INTERVAL = 3600
+# Update intervals (seconds)
+MIN_UPDATE_INTERVAL = 180
+DEFAULT_UPDATE_INTERVAL = 600
+DEFAULT_CONSOLE_UPDATE_INTERVAL = 3600
 
 # Endpoints
 ENDPOINT_WEATHER = "/v7/weather/now"
 ENDPOINT_AIR = "/v7/air/now"
 ENDPOINT_WARNING = "/v7/warning/now"
 ENDPOINT_FINANCE = "/finance/v1/summary"
-ENDPOINT_STATS = "/metrics/v1/stats"
 
 ATTR_UPDATE_TIME = "更新时间"
 ATTRIBUTION = "来自和风天气的天气数据"
@@ -143,6 +145,4 @@ CONSOLE_OPTIONS = {
     "balance": ["余额", "mdi:currency-cny", "CNY"],
     "accrued_this_month": ["本月应计费用", "mdi:cash", "CNY"],
     "accrued_previous_day": ["昨日应计费用", "mdi:cash-clock", "CNY"],
-    "requests_24h": ["近24小时成功请求", "mdi:counter", "次"],
-    "errors_24h": ["近24小时错误请求", "mdi:alert-circle", "次"],
 }

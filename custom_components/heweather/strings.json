@@ -36,7 +36,11 @@
           "location": "Province",
           "options": "Enabled sensors",
           "disasterlevel": "Warning level",
-          "disastermsg": "Warning details"
+          "disastermsg": "Warning details",
+          "update_interval": "Update interval (seconds)"
+        },
+        "data_description": {
+          "update_interval": "Minimum 180 s, default 600 s (10 min). At 180 s one region uses about 43,200 requests/month, nearly the entire free quota."
         }
       },
       "city": {
@@ -90,6 +94,20 @@
       "reauth_successful": "Authentication updated"
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Console polling",
+        "description": "The finance summary is only updated hourly on the QWeather side.",
+        "data": {
+          "console_update_interval": "Console polling interval (seconds)"
+        },
+        "data_description": {
+          "console_update_interval": "Default 3600 s (1 hour). Data only covers up to the previous hour or earlier, so it is always at least one hour old, often more."
+        }
+      }
+    }
+  },
   "config_subentries": {
     "region": {
       "entry_type": "Region",
@@ -104,7 +122,11 @@
             "location": "Province",
             "options": "Enabled sensors",
             "disasterlevel": "Warning level",
-            "disastermsg": "Warning details"
+            "disastermsg": "Warning details",
+            "update_interval": "Update interval (seconds)"
+          },
+          "data_description": {
+            "update_interval": "Minimum 180 s, default 600 s (10 min). At 180 s one region uses about 43,200 requests/month, nearly the entire free quota."
           }
         },
         "city": {
@@ -126,7 +148,11 @@
           "data": {
             "options": "Enabled sensors",
             "disasterlevel": "Warning level",
-            "disastermsg": "Warning details"
+            "disastermsg": "Warning details",
+            "update_interval": "Update interval (seconds)"
+          },
+          "data_description": {
+            "update_interval": "Minimum 180 s, default 600 s (10 min). At 180 s one region uses about 43,200 requests/month, nearly the entire free quota."
           }
         }
       },

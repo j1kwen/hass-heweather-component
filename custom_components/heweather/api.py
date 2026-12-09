@@ -20,7 +20,6 @@ from .const import (
     CONF_PROJECT_ID,
     ENDPOINT_AIR,
     ENDPOINT_FINANCE,
-    ENDPOINT_STATS,
     ENDPOINT_WARNING,
     ENDPOINT_WEATHER,
 )
@@ -159,10 +158,6 @@ class QWeatherClient:
     async def async_get_finance(self) -> dict[str, Any]:
         """Return the account finance summary."""
         return await self._request(ENDPOINT_FINANCE)
-
-    async def async_get_stats(self) -> dict[str, Any]:
-        """Return the last 24 hours of request statistics."""
-        return await self._request(ENDPOINT_STATS)
 
     async def async_close(self) -> None:
         """Placeholder for symmetry; the HA shared session is not closed here."""

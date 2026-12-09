@@ -30,6 +30,8 @@ from .const import (
     CONF_LOCATION_NAME,
     CONF_NAME,
     CONF_OPTIONS,
+    CONF_UPDATE_INTERVAL,
+    DEFAULT_UPDATE_INTERVAL,
     LEGACY_API_HOST,
     MINOR_VERSION,
     SUBENTRY_REGION,
@@ -99,8 +101,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: HeWeatherConfigEntry) ->
         raise ConfigEntryError(f"Cannot connect to HeFeng Weather: {err}") from err
 
     entry.runtime_data = HeWeatherRuntimeData(client, regions, console)
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+async def _async_update_listener(
+    hass: HomeAssistant, entry: HeWeatherConfigEntry
+) -> None:
+    """Reload the entry when the console polling options change."""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: HeWeatherConfigEntry) -> bool:
@@ -128,6 +138,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             CONF_DISASTERLEVEL: old.get(CONF_DISASTERLEVEL, "3"),
             CONF_DISASTERMSG: old.get(CONF_DISASTERMSG, "allmsg"),
             CONF_LOCATION_NAME: old.get(CONF_LOCATION_NAME),
+            CONF_UPDATE_INTERVAL: DEFAULT_UPDATE_INTERVAL,
         }
         hass.config_entries.async_update_entry(
             entry,

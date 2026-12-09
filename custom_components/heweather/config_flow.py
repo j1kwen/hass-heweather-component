@@ -13,6 +13,7 @@ from homeassistant.config_entries import (
     ConfigFlow,
     ConfigFlowResult,
     ConfigSubentryFlow,
+    OptionsFlow,
     SubentryFlowResult,
 )
 from homeassistant.core import callback
@@ -32,6 +33,7 @@ from .const import (
     CONF_API_HOST,
     CONF_API_KEY,
     CONF_AUTH_METHOD,
+    CONF_CONSOLE_INTERVAL,
     CONF_DEVELOPER_ID,
     CONF_DISASTERLEVEL,
     CONF_DISASTERMSG,
@@ -43,11 +45,15 @@ from .const import (
     CONF_OPTIONS,
     CONF_PRIVATE_KEY,
     CONF_PROJECT_ID,
+    CONF_UPDATE_INTERVAL,
     CONFIG_DISASTER_LEVEL,
     CONFIG_DISASTER_MSG,
     CONFIG_OPTIONS,
+    DEFAULT_CONSOLE_UPDATE_INTERVAL,
+    DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
     MINOR_VERSION,
+    MIN_UPDATE_INTERVAL,
     SUBENTRY_REGION,
     VERSION,
 )
@@ -62,6 +68,10 @@ from .helpers import (
 LOCATION_URL = (
     "https://raw.githubusercontent.com/qwd/LocationList/master/"
     "China-City-List-latest.csv"
+)
+
+INTERVAL_VALIDATOR = vol.All(
+    vol.Coerce(int), vol.Range(min=MIN_UPDATE_INTERVAL, max=86400)
 )
 
 
@@ -167,6 +177,9 @@ class RegionFlowMixin:
             ),
             vol.Required(CONF_DISASTERLEVEL, default="3"): vol.In(CONFIG_DISASTER_LEVEL),
             vol.Required(CONF_DISASTERMSG, default="allmsg"): vol.In(CONFIG_DISASTER_MSG),
+            vol.Required(
+                CONF_UPDATE_INTERVAL, default=DEFAULT_UPDATE_INTERVAL
+            ): INTERVAL_VALIDATOR,
         }
         return self.async_show_form(
             step_id="province", data_schema=vol.Schema(schema)
@@ -258,6 +271,12 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
     ) -> dict[str, type[ConfigSubentryFlow]]:
         """Return supported subentry types."""
         return {SUBENTRY_REGION: RegionSubentryFlow}
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        """Return the options flow for the API Host."""
+        return HeWeatherOptionsFlow()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -458,6 +477,30 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
         )
 
 
+class HeWeatherOptionsFlow(OptionsFlow):
+    """Configure the console polling interval for an API Host."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for the console polling interval."""
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+        current = self.config_entry.options.get(
+            CONF_CONSOLE_INTERVAL, DEFAULT_CONSOLE_UPDATE_INTERVAL
+        )
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_CONSOLE_INTERVAL, default=current
+                    ): INTERVAL_VALIDATOR
+                }
+            ),
+        )
+
+
 class RegionSubentryFlow(ConfigSubentryFlow, RegionFlowMixin):
     """Add or change a region under an API Host."""
 
@@ -490,6 +533,10 @@ class RegionSubentryFlow(ConfigSubentryFlow, RegionFlowMixin):
                         vol.Required(CONF_OPTIONS): cv.multi_select(CONFIG_OPTIONS),
                         vol.Required(CONF_DISASTERLEVEL): vol.In(CONFIG_DISASTER_LEVEL),
                         vol.Required(CONF_DISASTERMSG): vol.In(CONFIG_DISASTER_MSG),
+                        vol.Required(
+                            CONF_UPDATE_INTERVAL,
+                            default=DEFAULT_UPDATE_INTERVAL,
+                        ): INTERVAL_VALIDATOR,
                     }
                 ),
                 subentry.data,
