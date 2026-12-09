@@ -42,25 +42,14 @@ CONF_LONGITUDE = "longitude"
 CONF_TRACKED_ENTITY = "tracked_entity"
 CONF_KEY_SOURCE = "key_source"
 CONF_PUBLIC_KEY = "public_key"
-CONF_UPDATE_CREDENTIALS = "update_credentials"
 
 KEY_SOURCE_EXISTING = "existing"
 KEY_SOURCE_GENERATE = "generate"
-KEY_SOURCES = {
-    KEY_SOURCE_EXISTING: "使用已有的 Ed25519 私钥",
-    KEY_SOURCE_GENERATE: "由集成生成新的 Ed25519 密钥对",
-}
-
 CURRENT_LOCATION_ID = "current_location"
 CURRENT_LOCATION_NAME = "当前位置"
 
 AUTH_JWT = "jwt"
 AUTH_API_KEY = "api_key"
-AUTH_METHODS = {
-    AUTH_JWT: "JWT (推荐)",
-    AUTH_API_KEY: "API KEY (有限制)",
-}
-
 SUBENTRY_REGION = "region"
 
 # Update intervals (seconds)

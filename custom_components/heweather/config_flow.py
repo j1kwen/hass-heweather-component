@@ -20,9 +20,14 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.location import find_coordinates
-from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig
+from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+)
 
 from .api import (
     HeWeatherAuthError,
@@ -33,7 +38,6 @@ from .api import (
 from .const import (
     AUTH_API_KEY,
     AUTH_JWT,
-    AUTH_METHODS,
     CONF_API_HOST,
     CONF_API_KEY,
     CONF_AUTH_METHOD,
@@ -54,7 +58,6 @@ from .const import (
     CONF_PROJECT_ID,
     CONF_PUBLIC_KEY,
     CONF_TRACKED_ENTITY,
-    CONF_UPDATE_CREDENTIALS,
     CONF_UPDATE_INTERVAL,
     CONFIG_DISASTER_LEVEL,
     CONFIG_DISASTER_MSG,
@@ -68,7 +71,6 @@ from .const import (
     DOMAIN,
     KEY_SOURCE_EXISTING,
     KEY_SOURCE_GENERATE,
-    KEY_SOURCES,
     MINOR_VERSION,
     MIN_UPDATE_INTERVAL,
     SUBENTRY_REGION,
@@ -96,6 +98,55 @@ LOCATION_MODES = {
 
 TRACKED_ENTITY_SELECTOR = EntitySelector(
     EntitySelectorConfig(domain=["device_tracker", "person"])
+)
+
+AUTH_SELECTOR = SelectSelector(
+    SelectSelectorConfig(
+        options=[AUTH_JWT, AUTH_API_KEY],
+        translation_key="auth_method",
+        mode=SelectSelectorMode.LIST,
+    )
+)
+
+KEY_SOURCE_SELECTOR = SelectSelector(
+    SelectSelectorConfig(
+        options=[KEY_SOURCE_EXISTING, KEY_SOURCE_GENERATE],
+        translation_key="key_source",
+        mode=SelectSelectorMode.LIST,
+    )
+)
+
+LOCATION_MODE_SELECTOR = SelectSelector(
+    SelectSelectorConfig(
+        options=list(LOCATION_MODES),
+        translation_key="location_mode",
+        mode=SelectSelectorMode.LIST,
+    )
+)
+
+SENSOR_SELECTOR = SelectSelector(
+    SelectSelectorConfig(
+        options=list(CONFIG_OPTIONS),
+        translation_key="sensor_option",
+        multiple=True,
+        mode=SelectSelectorMode.DROPDOWN,
+    )
+)
+
+DISASTER_LEVEL_SELECTOR = SelectSelector(
+    SelectSelectorConfig(
+        options=list(CONFIG_DISASTER_LEVEL),
+        translation_key="disaster_level",
+        mode=SelectSelectorMode.DROPDOWN,
+    )
+)
+
+DISASTER_MSG_SELECTOR = SelectSelector(
+    SelectSelectorConfig(
+        options=list(CONFIG_DISASTER_MSG),
+        translation_key="disaster_msg",
+        mode=SelectSelectorMode.LIST,
+    )
 )
 
 
@@ -183,13 +234,13 @@ def _credential_id(auth_method: str, credentials: dict[str, Any]) -> str:
 def _region_settings_schema() -> dict:
     """Return the shared region settings fields."""
     return {
-        vol.Required(CONF_OPTIONS, default=list(DEFAULT_OPTIONS)): cv.multi_select(
-            CONFIG_OPTIONS
-        ),
+        vol.Required(
+            CONF_OPTIONS, default=list(DEFAULT_OPTIONS)
+        ): SENSOR_SELECTOR,
         vol.Required(
             CONF_DISASTERLEVEL, default=DEFAULT_DISASTER_LEVEL
-        ): vol.In(CONFIG_DISASTER_LEVEL),
-        vol.Required(CONF_DISASTERMSG, default="allmsg"): vol.In(CONFIG_DISASTER_MSG),
+        ): DISASTER_LEVEL_SELECTOR,
+        vol.Required(CONF_DISASTERMSG, default="allmsg"): DISASTER_MSG_SELECTOR,
         vol.Required(
             CONF_UPDATE_INTERVAL, default=DEFAULT_UPDATE_INTERVAL
         ): INTERVAL_VALIDATOR,
@@ -221,7 +272,7 @@ class RegionFlowMixin:
         return self.async_show_form(
             step_id="region",
             data_schema=vol.Schema(
-                {vol.Required("mode", default="city"): vol.In(LOCATION_MODES)}
+                {vol.Required("mode", default="city"): LOCATION_MODE_SELECTOR}
             ),
             errors=errors,
         )
@@ -398,7 +449,7 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
                 self._api_input = {CONF_API_HOST: host}
                 self._auth_method = user_input[CONF_AUTH_METHOD]
                 if self._auth_method == AUTH_JWT:
-                    return await self.async_step_jwt()
+                    return await self.async_step_jwt_key()
                 return await self.async_step_api_key()
 
         return self.async_show_form(
@@ -406,7 +457,7 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_API_HOST): str,
-                    vol.Required(CONF_AUTH_METHOD, default=AUTH_JWT): vol.In(AUTH_METHODS),
+                    vol.Required(CONF_AUTH_METHOD, default=AUTH_JWT): AUTH_SELECTOR,
                 }
             ),
             errors=errors,
@@ -456,7 +507,7 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
                 self._api_input = {CONF_API_HOST: host}
                 self._auth_method = user_input[CONF_AUTH_METHOD]
                 if self._auth_method == AUTH_JWT:
-                    return await self.async_step_jwt()
+                    return await self.async_step_jwt_key()
                 return await self.async_step_api_key()
         return self.async_show_form(
             step_id="reconfigure",
@@ -467,7 +518,7 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
                     ): str,
                     vol.Required(
                         CONF_AUTH_METHOD, default=entry.data[CONF_AUTH_METHOD]
-                    ): vol.In(AUTH_METHODS),
+                    ): AUTH_SELECTOR,
                 }
             ),
             errors=errors,
@@ -496,13 +547,12 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
             errors=errors,
         )
 
-    async def async_step_jwt(
+    async def async_step_jwt_key(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Ask for JWT credential details or generate a key pair."""
-        errors: dict[str, str] = {}
+        """Ask whether to use an existing key or generate a new key pair."""
         if user_input is not None:
-            if user_input.get(CONF_KEY_SOURCE) == KEY_SOURCE_GENERATE:
+            if user_input[CONF_KEY_SOURCE] == KEY_SOURCE_GENERATE:
                 if self._generated_private_key is None:
                     (
                         self._generated_private_key,
@@ -510,11 +560,56 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
                     ) = await self.hass.async_add_executor_job(
                         _generate_ed25519_keypair
                     )
-                return await self.async_step_jwt_generate()
-            if not validate_private_key(user_input.get(CONF_PRIVATE_KEY, "")):
+                return await self.async_step_jwt_public()
+            self._generated_private_key = None
+            self._generated_public_key = None
+            return await self.async_step_jwt()
+        return self.async_show_form(
+            step_id="jwt_key",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_KEY_SOURCE, default=KEY_SOURCE_EXISTING
+                    ): KEY_SOURCE_SELECTOR
+                }
+            ),
+        )
+
+    async def async_step_jwt_public(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show the generated public key so it can be added to the console."""
+        if user_input is not None:
+            return await self.async_step_jwt()
+        return self.async_show_form(
+            step_id="jwt_public",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_PUBLIC_KEY, default=self._generated_public_key or ""
+                    ): str
+                }
+            ),
+        )
+
+    async def async_step_jwt(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for the credential IDs and, when needed, the private key."""
+        errors: dict[str, str] = {}
+        generated = self._generated_private_key is not None
+        if user_input is not None:
+            private_key = (
+                self._generated_private_key
+                if generated
+                else user_input.get(CONF_PRIVATE_KEY, "")
+            )
+            if not validate_private_key(private_key or ""):
                 errors[CONF_PRIVATE_KEY] = "invalid_private_key"
             else:
-                credentials = _credentials_from_input(AUTH_JWT, user_input)
+                credentials = _credentials_from_input(
+                    AUTH_JWT, {**user_input, CONF_PRIVATE_KEY: private_key}
+                )
                 error = await _async_validate_credentials(
                     self.hass, self._api_input[CONF_API_HOST], AUTH_JWT, credentials
                 )
@@ -524,55 +619,24 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
                     return await self._async_accept_credentials(
                         AUTH_JWT, credentials
                     )
+        schema = {
+            vol.Required(CONF_KEY_ID): str,
+            vol.Required(CONF_DEVELOPER_ID): str,
+            vol.Required(CONF_PROJECT_ID): str,
+        }
+        if not generated:
+            schema[vol.Required(CONF_PRIVATE_KEY)] = str
+        hint = ""
+        if generated and self._generated_public_key:
+            hint = (
+                "\n\n**Public key / 公钥**\n\n```\n"
+                f"{self._generated_public_key.strip()}\n```"
+            )
         return self.async_show_form(
             step_id="jwt",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(
-                        CONF_KEY_SOURCE, default=KEY_SOURCE_EXISTING
-                    ): vol.In(KEY_SOURCES),
-                    vol.Required(CONF_KEY_ID): str,
-                    vol.Required(CONF_DEVELOPER_ID): str,
-                    vol.Required(CONF_PROJECT_ID): str,
-                    vol.Optional(CONF_PRIVATE_KEY, default=""): str,
-                }
-            ),
+            data_schema=vol.Schema(schema),
             errors=errors,
-        )
-
-    async def async_step_jwt_generate(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Show the generated public key before validating the credential."""
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            credentials = _credentials_from_input(
-                AUTH_JWT,
-                {
-                    **user_input,
-                    CONF_PRIVATE_KEY: self._generated_private_key or "",
-                },
-            )
-            error = await _async_validate_credentials(
-                self.hass, self._api_input[CONF_API_HOST], AUTH_JWT, credentials
-            )
-            if error:
-                errors["base"] = error
-            else:
-                return await self._async_accept_credentials(AUTH_JWT, credentials)
-        return self.async_show_form(
-            step_id="jwt_generate",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(
-                        CONF_PUBLIC_KEY, default=self._generated_public_key or ""
-                    ): str,
-                    vol.Required(CONF_KEY_ID): str,
-                    vol.Required(CONF_DEVELOPER_ID): str,
-                    vol.Required(CONF_PROJECT_ID): str,
-                }
-            ),
-            errors=errors,
+            description_placeholders={"public_key_hint": hint},
         )
 
     async def _async_finish_region(self) -> ConfigFlowResult:
@@ -619,7 +683,7 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
                     vol.Required(
                         CONF_AUTH_METHOD,
                         default=entry.data[CONF_AUTH_METHOD],
-                    ): vol.In(AUTH_METHODS)
+                    ): AUTH_SELECTOR
                 }
             ),
             description_placeholders={"host": entry.data[CONF_API_HOST]},
@@ -695,35 +759,19 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
 
 
 class HeWeatherOptionsFlow(OptionsFlow):
-    """Configure polling and credentials for an API Host."""
+    """Tune polling for an API Host.
 
-    def __init__(self) -> None:
-        """Initialize the options flow."""
-        self._interval: int = DEFAULT_CONSOLE_UPDATE_INTERVAL
-        self._auth_method: str = AUTH_JWT
-
-    def _finish(self) -> ConfigFlowResult:
-        """Store the polling interval and close the flow."""
-        return self.async_create_entry(data={CONF_CONSOLE_INTERVAL: self._interval})
+    Credentials and the API Host are changed through the reconfigure flow,
+    which also works while the entry cannot be set up.
+    """
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Ask for the polling interval and, optionally, a new auth method."""
-        entry = self.config_entry
+        """Ask for the console polling interval."""
         if user_input is not None:
-            self._interval = user_input[CONF_CONSOLE_INTERVAL]
-            self._auth_method = user_input[CONF_AUTH_METHOD]
-            if (
-                self._auth_method == entry.data[CONF_AUTH_METHOD]
-                and not user_input.get(CONF_UPDATE_CREDENTIALS)
-            ):
-                return self._finish()
-            if self._auth_method == AUTH_JWT:
-                return await self.async_step_jwt()
-            return await self.async_step_api_key()
-
-        current = entry.options.get(
+            return self.async_create_entry(data=user_input)
+        current = self.config_entry.options.get(
             CONF_CONSOLE_INTERVAL, DEFAULT_CONSOLE_UPDATE_INTERVAL
         )
         return self.async_show_form(
@@ -732,86 +780,9 @@ class HeWeatherOptionsFlow(OptionsFlow):
                 {
                     vol.Required(
                         CONF_CONSOLE_INTERVAL, default=current
-                    ): INTERVAL_VALIDATOR,
-                    vol.Required(
-                        CONF_AUTH_METHOD, default=entry.data[CONF_AUTH_METHOD]
-                    ): vol.In(AUTH_METHODS),
-                    vol.Optional(CONF_UPDATE_CREDENTIALS, default=False): bool,
+                    ): INTERVAL_VALIDATOR
                 }
             ),
-            description_placeholders={"host": entry.data[CONF_API_HOST]},
-        )
-
-    def _save_credentials(
-        self, auth_method: str, credentials: dict[str, Any]
-    ) -> ConfigFlowResult:
-        """Replace the stored credentials and keep the API Host."""
-        entry = self.config_entry
-        host = entry.data[CONF_API_HOST]
-        unique_id = f"{host}|{_credential_id(auth_method, credentials)}"
-        conflict = any(
-            other.entry_id != entry.entry_id and other.unique_id == unique_id
-            for other in self.hass.config_entries.async_entries(DOMAIN)
-        )
-        self.hass.config_entries.async_update_entry(
-            entry,
-            data={CONF_API_HOST: host, CONF_AUTH_METHOD: auth_method, **credentials},
-            **({} if conflict else {"unique_id": unique_id}),
-        )
-        return self._finish()
-
-    async def async_step_api_key(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Ask for an API KEY when switching authentication."""
-        errors: dict[str, str] = {}
-        entry = self.config_entry
-        if user_input is not None:
-            credentials = {CONF_API_KEY: user_input[CONF_API_KEY]}
-            error = await _async_validate_credentials(
-                self.hass, entry.data[CONF_API_HOST], AUTH_API_KEY, credentials
-            )
-            if error:
-                errors["base"] = error
-            else:
-                return self._save_credentials(AUTH_API_KEY, credentials)
-        return self.async_show_form(
-            step_id="api_key",
-            data_schema=vol.Schema({vol.Required(CONF_API_KEY): str}),
-            errors=errors,
-            description_placeholders={"host": entry.data[CONF_API_HOST]},
-        )
-
-    async def async_step_jwt(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Ask for JWT details when switching authentication."""
-        errors: dict[str, str] = {}
-        entry = self.config_entry
-        if user_input is not None:
-            if not validate_private_key(user_input[CONF_PRIVATE_KEY]):
-                errors[CONF_PRIVATE_KEY] = "invalid_private_key"
-            else:
-                credentials = _credentials_from_input(AUTH_JWT, user_input)
-                error = await _async_validate_credentials(
-                    self.hass, entry.data[CONF_API_HOST], AUTH_JWT, credentials
-                )
-                if error:
-                    errors["base"] = error
-                else:
-                    return self._save_credentials(AUTH_JWT, credentials)
-        return self.async_show_form(
-            step_id="jwt",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_KEY_ID): str,
-                    vol.Required(CONF_DEVELOPER_ID): str,
-                    vol.Required(CONF_PROJECT_ID): str,
-                    vol.Required(CONF_PRIVATE_KEY): str,
-                }
-            ),
-            errors=errors,
-            description_placeholders={"host": entry.data[CONF_API_HOST]},
         )
 
 
@@ -848,11 +819,11 @@ class RegionSubentryFlow(ConfigSubentryFlow, RegionFlowMixin):
                     entry, subentry, data_updates=user_input
                 )
         schema = {
-            vol.Required(CONF_OPTIONS): cv.multi_select(CONFIG_OPTIONS),
+            vol.Required(CONF_OPTIONS): SENSOR_SELECTOR,
             vol.Required(
                 CONF_DISASTERLEVEL, default=DEFAULT_DISASTER_LEVEL
-            ): vol.In(CONFIG_DISASTER_LEVEL),
-            vol.Required(CONF_DISASTERMSG): vol.In(CONFIG_DISASTER_MSG),
+            ): DISASTER_LEVEL_SELECTOR,
+            vol.Required(CONF_DISASTERMSG): DISASTER_MSG_SELECTOR,
             vol.Required(
                 CONF_UPDATE_INTERVAL, default=DEFAULT_UPDATE_INTERVAL
             ): INTERVAL_VALIDATOR,

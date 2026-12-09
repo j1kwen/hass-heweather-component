@@ -21,24 +21,28 @@
         }
       },
       "jwt": {
-        "title": "JWT credential",
-        "description": "Create an Ed25519 credential in the QWeather console, or let the integration generate a key pair for you.",
+        "title": "Credential IDs",
+        "description": "Fill in the IDs from the console. The private key is only needed when you use an existing key.{public_key_hint}",
         "data": {
-          "key_source": "Key source",
           "key_id": "Credential ID (kid)",
           "developer_id": "Developer ID (iss)",
           "project_id": "Project ID (sub)",
           "private_key": "Ed25519 private key (PEM)"
         },
         "data_description": {
-          "key_source": "Generate a key pair when you do not have one yet, then upload the public key to the console",
-          "private_key": "Required when using an existing key; leave empty when generating a key pair"
+          "key_id": "Shown next to the credential in the console",
+          "developer_id": "Console > Settings, starts with Q",
+          "project_id": "Project ID of the project that owns the credential",
+          "private_key": "Paste the PEM content; it never leaves Home Assistant"
         }
       },
       "region": {
         "title": "Choose a location type",
         "data": {
           "mode": "Location type"
+        },
+        "data_description": {
+          "mode": "Pick a city from the list, or follow the location of a device or person"
         }
       },
       "current_location": {
@@ -52,7 +56,11 @@
           "update_interval": "Update interval (seconds)"
         },
         "data_description": {
-          "update_interval": "Minimum 180 s, default 600 s (10 min). At 180 s one region uses about 43,200 requests/month, nearly the entire free quota."
+          "update_interval": "Minimum 180 s, default 600 s (10 min). At 180 s one region uses about 43,200 requests/month, nearly the entire free quota.",
+          "options": "Sensors created for this region; new selections take effect the next time the entry reloads",
+          "disasterlevel": "Only alerts at or above this severity are exposed",
+          "disastermsg": "How much of each alert is written into the alert sensor state",
+          "tracked_entity": "Coordinates are read from this entity on every update"
         }
       },
       "province": {
@@ -65,7 +73,10 @@
           "update_interval": "Update interval (seconds)"
         },
         "data_description": {
-          "update_interval": "Minimum 180 s, default 600 s (10 min). At 180 s one region uses about 43,200 requests/month, nearly the entire free quota."
+          "update_interval": "Minimum 180 s, default 600 s (10 min). At 180 s one region uses about 43,200 requests/month, nearly the entire free quota.",
+          "options": "Sensors created for this region; new selections take effect the next time the entry reloads",
+          "disasterlevel": "Only alerts at or above this severity are exposed",
+          "disastermsg": "How much of each alert is written into the alert sensor state"
         }
       },
       "city": {
@@ -106,19 +117,6 @@
           "private_key": "Ed25519 private key (PEM)"
         }
       },
-      "jwt_generate": {
-        "title": "Generated key pair",
-        "description": "Add the public key below in the QWeather console (Project > Add credential > JSON Web Token), then fill in the credential, developer and project IDs.",
-        "data": {
-          "public_key": "Public key (copy to the console)",
-          "key_id": "Credential ID (kid)",
-          "developer_id": "Developer ID (iss)",
-          "project_id": "Project ID (sub)"
-        },
-        "data_description": {
-          "public_key": "Kept here so you can copy it; the private key never leaves Home Assistant"
-        }
-      },
       "reconfigure": {
         "title": "Change API Host",
         "description": "Current API Host: {host}. Regions and their entities are kept.",
@@ -129,6 +127,26 @@
         "data_description": {
           "api_host": "For example abcxyz.qweatherapi.com, from Console > Settings",
           "auth_method": "Credentials are requested for the selected method"
+        }
+      },
+      "jwt_key": {
+        "title": "JWT key",
+        "description": "Choose whether to reuse a private key you already have, or let the integration create a new key pair.",
+        "data": {
+          "key_source": "Key source"
+        },
+        "data_description": {
+          "key_source": "A new key pair shows its public key in the next step; add it to the console to get a credential ID"
+        }
+      },
+      "jwt_public": {
+        "title": "Public key",
+        "description": "Copy this public key into the QWeather console (Project > Add credential > JSON Web Token). The credential ID only exists after the public key is saved there.",
+        "data": {
+          "public_key": "Public key"
+        },
+        "data_description": {
+          "public_key": "The private key stays in Home Assistant; select Submit once the credential is created"
         }
       }
     },
@@ -151,41 +169,15 @@
   "options": {
     "step": {
       "init": {
-        "title": "API Host settings",
-        "description": "API Host: {host}. The API Host cannot be changed; the authentication method and its credentials can.",
+        "title": "Polling",
+        "description": "Console finance data is only updated hourly. Change the API Host or credentials with Reconfigure.",
         "data": {
-          "console_update_interval": "Console polling interval (seconds)",
-          "auth_method": "Authentication method",
-          "update_credentials": "Also update the credentials"
+          "console_update_interval": "Console polling interval (seconds)"
         },
         "data_description": {
-          "console_update_interval": "Default 3600 s (1 hour). Data only covers up to the previous hour or earlier, so it is always at least one hour old, often more.",
-          "auth_method": "Switch between JWT and API KEY; you will be asked for the matching credentials",
-          "update_credentials": "Enable to re-enter the credential even when the method is unchanged"
-        }
-      },
-      "api_key": {
-        "title": "API KEY",
-        "description": "API Host: {host}",
-        "data": {
-          "api_key": "API key"
-        }
-      },
-      "jwt": {
-        "title": "JWT credential",
-        "description": "API Host: {host}",
-        "data": {
-          "key_id": "Credential ID (kid)",
-          "developer_id": "Developer ID (iss)",
-          "project_id": "Project ID (sub)",
-          "private_key": "Ed25519 private key (PEM)"
+          "console_update_interval": "Default 3600 s (1 hour). Data is at least one hour old, often more."
         }
       }
-    },
-    "error": {
-      "invalid_auth": "Credentials rejected",
-      "cannot_connect": "Cannot connect to QWeather",
-      "invalid_private_key": "Paste a valid Ed25519 PEM private key"
     }
   },
   "config_subentries": {
@@ -200,6 +192,9 @@
           "title": "Choose a location type",
           "data": {
             "mode": "Location type"
+          },
+          "data_description": {
+            "mode": "Pick a city from the list, or follow the location of a device or person"
           }
         },
         "current_location": {
@@ -213,7 +208,11 @@
             "update_interval": "Update interval (seconds)"
           },
           "data_description": {
-            "update_interval": "Minimum 180 s, default 600 s (10 min). At 180 s one region uses about 43,200 requests/month, nearly the entire free quota."
+            "update_interval": "Minimum 180 s, default 600 s (10 min). At 180 s one region uses about 43,200 requests/month, nearly the entire free quota.",
+            "options": "Sensors created for this region; new selections take effect the next time the entry reloads",
+            "disasterlevel": "Only alerts at or above this severity are exposed",
+            "disastermsg": "How much of each alert is written into the alert sensor state",
+            "tracked_entity": "Coordinates are read from this entity on every update"
           }
         },
         "province": {
@@ -226,7 +225,10 @@
             "update_interval": "Update interval (seconds)"
           },
           "data_description": {
-            "update_interval": "Minimum 180 s, default 600 s (10 min). At 180 s one region uses about 43,200 requests/month, nearly the entire free quota."
+            "update_interval": "Minimum 180 s, default 600 s (10 min). At 180 s one region uses about 43,200 requests/month, nearly the entire free quota.",
+            "options": "Sensors created for this region; new selections take effect the next time the entry reloads",
+            "disasterlevel": "Only alerts at or above this severity are exposed",
+            "disastermsg": "How much of each alert is written into the alert sensor state"
           }
         },
         "city": {
@@ -253,7 +255,11 @@
             "update_interval": "Update interval (seconds)"
           },
           "data_description": {
-            "update_interval": "Minimum 180 s, default 600 s (10 min). At 180 s one region uses about 43,200 requests/month, nearly the entire free quota."
+            "update_interval": "Minimum 180 s, default 600 s (10 min). At 180 s one region uses about 43,200 requests/month, nearly the entire free quota.",
+            "options": "Sensors created for this region; new selections take effect the next time the entry reloads",
+            "disasterlevel": "Only alerts at or above this severity are exposed",
+            "disastermsg": "How much of each alert is written into the alert sensor state",
+            "tracked_entity": "Coordinates are read from this entity on every update"
           }
         }
       },
@@ -265,6 +271,77 @@
       },
       "abort": {
         "reconfigure_successful": "Region settings updated"
+      }
+    }
+  },
+  "selector": {
+    "auth_method": {
+      "options": {
+        "jwt": "JWT (recommended)",
+        "api_key": "API key (limited)"
+      }
+    },
+    "key_source": {
+      "options": {
+        "existing": "Use an existing Ed25519 private key",
+        "generate": "Generate a new Ed25519 key pair"
+      }
+    },
+    "location_mode": {
+      "options": {
+        "city": "Pick a city",
+        "current_location": "Use the current location"
+      }
+    },
+    "sensor_option": {
+      "options": {
+        "temprature": "Outdoor temperature",
+        "feelsLike": "Feels like",
+        "humidity": "Humidity",
+        "dew": "Dew point",
+        "text": "Condition",
+        "code": "Condition code",
+        "pressure": "Pressure",
+        "vis": "Visibility",
+        "cloud": "Cloud cover",
+        "uv": "UV index",
+        "precip": "Precipitation (1 h)",
+        "precip_intensity": "Precipitation intensity",
+        "precip_type": "Precipitation type",
+        "windDir": "Wind direction",
+        "wind_degree": "Wind bearing",
+        "windScale": "Wind scale",
+        "windSpeed": "Wind speed",
+        "wind_gust": "Wind gust",
+        "qlty": "AQI",
+        "category": "AQI category",
+        "level": "AQI level",
+        "primary": "Primary pollutant",
+        "pm25": "PM2.5",
+        "pm10": "PM10",
+        "no2": "NO2",
+        "so2": "SO2",
+        "co": "CO",
+        "o3": "O3",
+        "no": "NO",
+        "nmhc": "NMHC",
+        "disaster_warn": "Weather alerts",
+        "warning_count": "Active alerts",
+        "warning_level": "Highest alert level"
+      }
+    },
+    "disaster_level": {
+      "options": {
+        "minor": "Minor and above",
+        "moderate": "Moderate and above",
+        "severe": "Severe and above",
+        "extreme": "Extreme only"
+      }
+    },
+    "disaster_msg": {
+      "options": {
+        "allmsg": "Headline and details",
+        "title": "Headline only"
       }
     }
   }

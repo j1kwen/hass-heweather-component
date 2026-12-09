@@ -21,24 +21,28 @@
         }
       },
       "jwt": {
-        "title": "JWT 凭据",
-        "description": "在和风天气控制台创建 Ed25519 凭据，或让集成为你生成密钥对。",
+        "title": "凭据信息",
+        "description": "填写控制台里的三个 ID。只有使用已有私钥时才需要填写私钥。{public_key_hint}",
         "data": {
-          "key_source": "密钥来源",
           "key_id": "凭据 ID（kid）",
           "developer_id": "开发者 ID（iss）",
           "project_id": "项目 ID（sub）",
           "private_key": "Ed25519 私钥（PEM）"
         },
         "data_description": {
-          "key_source": "还没有密钥对时选择生成，然后把公钥上传到控制台",
-          "private_key": "使用已有密钥时必填；生成密钥对时可留空"
+          "key_id": "控制台中该凭据旁边显示的 ID",
+          "developer_id": "控制台 → 设置中，以 Q 开头",
+          "project_id": "凭据所属项目的 ID",
+          "private_key": "粘贴 PEM 内容，只保存在 Home Assistant 本地"
         }
       },
       "region": {
         "title": "选择位置类型",
         "data": {
           "mode": "位置类型"
+        },
+        "data_description": {
+          "mode": "从列表中选择城市，或跟随某个设备／人员的位置"
         }
       },
       "current_location": {
@@ -52,7 +56,11 @@
           "update_interval": "轮询间隔（秒）"
         },
         "data_description": {
-          "update_interval": "最小 180 秒，默认 600 秒（10 分钟）。设为 180 秒时，单个区域每月约 43,200 次请求，几乎占满全部免费额度。"
+          "update_interval": "最小 180 秒，默认 600 秒（10 分钟）。设为 180 秒时，单个区域每月约 43,200 次请求，几乎占满全部免费额度。",
+          "options": "该区域要创建的传感器；新增选择会在配置重载后生效",
+          "disasterlevel": "只显示该严重程度及以上的预警",
+          "disastermsg": "灾害预警实体中写入多少预警内容",
+          "tracked_entity": "每次刷新都从该实体读取坐标"
         }
       },
       "province": {
@@ -65,7 +73,10 @@
           "update_interval": "轮询间隔（秒）"
         },
         "data_description": {
-          "update_interval": "最小 180 秒，默认 600 秒（10 分钟）。设为 180 秒时，单个区域每月约 43,200 次请求，几乎占满全部免费额度。"
+          "update_interval": "最小 180 秒，默认 600 秒（10 分钟）。设为 180 秒时，单个区域每月约 43,200 次请求，几乎占满全部免费额度。",
+          "options": "该区域要创建的传感器；新增选择会在配置重载后生效",
+          "disasterlevel": "只显示该严重程度及以上的预警",
+          "disastermsg": "灾害预警实体中写入多少预警内容"
         }
       },
       "city": {
@@ -106,19 +117,6 @@
           "private_key": "Ed25519 私钥（PEM）"
         }
       },
-      "jwt_generate": {
-        "title": "生成的密钥对",
-        "description": "把下面的公钥添加到和风天气控制台（项目管理 > 添加凭据 > JSON Web Token），然后填写凭据 ID、开发者 ID 和项目 ID。",
-        "data": {
-          "public_key": "公钥（复制到控制台）",
-          "key_id": "凭据 ID（kid）",
-          "developer_id": "开发者 ID（iss）",
-          "project_id": "项目 ID（sub）"
-        },
-        "data_description": {
-          "public_key": "放在这里方便复制；私钥只保存在 Home Assistant 本地"
-        }
-      },
       "reconfigure": {
         "title": "修改 API Host",
         "description": "当前 API Host：{host}。区域及其实体都会保留。",
@@ -129,6 +127,26 @@
         "data_description": {
           "api_host": "例如 abcxyz.qweatherapi.com，可在控制台 → 设置中查看",
           "auth_method": "会要求填写所选认证方式的凭据"
+        }
+      },
+      "jwt_key": {
+        "title": "JWT 密钥",
+        "description": "选择复用已有的私钥，还是让集成生成新的密钥对。",
+        "data": {
+          "key_source": "密钥来源"
+        },
+        "data_description": {
+          "key_source": "生成密钥对后会在下一步显示公钥；把公钥加到控制台才能拿到凭据 ID"
+        }
+      },
+      "jwt_public": {
+        "title": "公钥",
+        "description": "把下面的公钥复制到和风天气控制台（项目管理 > 添加凭据 > JSON Web Token）。只有在控制台保存公钥后才会生成凭据 ID。",
+        "data": {
+          "public_key": "公钥"
+        },
+        "data_description": {
+          "public_key": "私钥只保存在 Home Assistant 本地；在控制台创建好凭据后点提交继续"
         }
       }
     },
@@ -151,41 +169,15 @@
   "options": {
     "step": {
       "init": {
-        "title": "API Host 设置",
-        "description": "API Host：{host}。API Host 不可修改，认证方式及其凭据可以修改。",
+        "title": "轮询设置",
+        "description": "控制台财务数据每小时才更新一次。修改 API Host 或凭据请使用「重新配置」。",
         "data": {
-          "console_update_interval": "控制台轮询间隔（秒）",
-          "auth_method": "认证方式",
-          "update_credentials": "同时更新凭据"
+          "console_update_interval": "控制台轮询间隔（秒）"
         },
         "data_description": {
-          "console_update_interval": "默认 3600 秒（1 小时）。财务数据截止上一小时或更早，至少延迟 1 小时，实际可能更久。",
-          "auth_method": "在 JWT 和 API KEY 之间切换，切换后需要填写对应凭据",
-          "update_credentials": "勾选后即使认证方式不变也可以重新填写凭据"
-        }
-      },
-      "api_key": {
-        "title": "API KEY",
-        "description": "API Host：{host}",
-        "data": {
-          "api_key": "API Key"
-        }
-      },
-      "jwt": {
-        "title": "JWT 凭据",
-        "description": "API Host：{host}",
-        "data": {
-          "key_id": "凭据 ID（kid）",
-          "developer_id": "开发者 ID（iss）",
-          "project_id": "项目 ID（sub）",
-          "private_key": "Ed25519 私钥（PEM）"
+          "console_update_interval": "默认 3600 秒（1 小时）。数据至少延迟 1 小时，实际可能更久。"
         }
       }
-    },
-    "error": {
-      "invalid_auth": "凭据被拒绝",
-      "cannot_connect": "无法连接和风天气",
-      "invalid_private_key": "请粘贴有效的 Ed25519 PEM 私钥"
     }
   },
   "config_subentries": {
@@ -200,6 +192,9 @@
           "title": "选择位置类型",
           "data": {
             "mode": "位置类型"
+          },
+          "data_description": {
+            "mode": "从列表中选择城市，或跟随某个设备／人员的位置"
           }
         },
         "current_location": {
@@ -213,7 +208,11 @@
             "update_interval": "轮询间隔（秒）"
           },
           "data_description": {
-            "update_interval": "最小 180 秒，默认 600 秒（10 分钟）。设为 180 秒时，单个区域每月约 43,200 次请求，几乎占满全部免费额度。"
+            "update_interval": "最小 180 秒，默认 600 秒（10 分钟）。设为 180 秒时，单个区域每月约 43,200 次请求，几乎占满全部免费额度。",
+            "options": "该区域要创建的传感器；新增选择会在配置重载后生效",
+            "disasterlevel": "只显示该严重程度及以上的预警",
+            "disastermsg": "灾害预警实体中写入多少预警内容",
+            "tracked_entity": "每次刷新都从该实体读取坐标"
           }
         },
         "province": {
@@ -226,7 +225,10 @@
             "update_interval": "轮询间隔（秒）"
           },
           "data_description": {
-            "update_interval": "最小 180 秒，默认 600 秒（10 分钟）。设为 180 秒时，单个区域每月约 43,200 次请求，几乎占满全部免费额度。"
+            "update_interval": "最小 180 秒，默认 600 秒（10 分钟）。设为 180 秒时，单个区域每月约 43,200 次请求，几乎占满全部免费额度。",
+            "options": "该区域要创建的传感器；新增选择会在配置重载后生效",
+            "disasterlevel": "只显示该严重程度及以上的预警",
+            "disastermsg": "灾害预警实体中写入多少预警内容"
           }
         },
         "city": {
@@ -253,7 +255,11 @@
             "update_interval": "轮询间隔（秒）"
           },
           "data_description": {
-            "update_interval": "最小 180 秒，默认 600 秒（10 分钟）。设为 180 秒时，单个区域每月约 43,200 次请求，几乎占满全部免费额度。"
+            "update_interval": "最小 180 秒，默认 600 秒（10 分钟）。设为 180 秒时，单个区域每月约 43,200 次请求，几乎占满全部免费额度。",
+            "options": "该区域要创建的传感器；新增选择会在配置重载后生效",
+            "disasterlevel": "只显示该严重程度及以上的预警",
+            "disastermsg": "灾害预警实体中写入多少预警内容",
+            "tracked_entity": "每次刷新都从该实体读取坐标"
           }
         }
       },
@@ -265,6 +271,77 @@
       },
       "abort": {
         "reconfigure_successful": "区域设置已更新"
+      }
+    }
+  },
+  "selector": {
+    "auth_method": {
+      "options": {
+        "jwt": "JWT（推荐）",
+        "api_key": "API KEY（有限制）"
+      }
+    },
+    "key_source": {
+      "options": {
+        "existing": "使用已有的 Ed25519 私钥",
+        "generate": "由集成生成新的 Ed25519 密钥对"
+      }
+    },
+    "location_mode": {
+      "options": {
+        "city": "选择城市",
+        "current_location": "使用当前位置"
+      }
+    },
+    "sensor_option": {
+      "options": {
+        "temprature": "室外温度",
+        "feelsLike": "体感温度",
+        "humidity": "室外湿度",
+        "dew": "露点温度",
+        "text": "天气描述",
+        "code": "天气现象代码",
+        "pressure": "大气压强",
+        "vis": "能见度",
+        "cloud": "云量",
+        "uv": "紫外线指数",
+        "precip": "小时累计降水量",
+        "precip_intensity": "降水强度",
+        "precip_type": "降水类型",
+        "windDir": "风向",
+        "wind_degree": "风向角度",
+        "windScale": "风力等级",
+        "windSpeed": "风速",
+        "wind_gust": "阵风风速",
+        "qlty": "空气质量指数",
+        "category": "空气质量指数级别",
+        "level": "空气质量指数等级",
+        "primary": "主要污染物",
+        "pm25": "PM2.5",
+        "pm10": "PM10",
+        "no2": "二氧化氮",
+        "so2": "二氧化硫",
+        "co": "一氧化碳",
+        "o3": "臭氧",
+        "no": "一氧化氮",
+        "nmhc": "非甲烷烃",
+        "disaster_warn": "灾害预警",
+        "warning_count": "生效预警数量",
+        "warning_level": "预警最高等级"
+      }
+    },
+    "disaster_level": {
+      "options": {
+        "minor": "一般及以上（minor）",
+        "moderate": "较重及以上（moderate）",
+        "severe": "严重及以上（severe）",
+        "extreme": "特别严重（extreme）"
+      }
+    },
+    "disaster_msg": {
+      "options": {
+        "allmsg": "标题+明细信息",
+        "title": "仅标题"
       }
     }
   }
