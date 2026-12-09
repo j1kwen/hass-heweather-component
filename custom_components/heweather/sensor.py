@@ -22,7 +22,6 @@ from .const import (
     CONSOLE_OPTIONS,
     DOMAIN,
     OPTIONS,
-    SUBENTRY_REGION,
 )
 from .coordinator import ConsoleCoordinator, RegionCoordinator
 from .helpers import region_prefix
@@ -77,7 +76,7 @@ class HeWeatherSensor(CoordinatorEntity[RegionCoordinator], SensorEntity):
         self._attr_name = name
         self._attr_icon = icon
         self._attr_native_unit_of_measurement = unit
-        self._attr_unique_id = f"{prefix}_{state_key}"
+        self._attr_unique_id = f"{state_key}{region[CONF_LOCATION]}"
         self.entity_id = f"sensor.{prefix}_{state_key}"
         self._region = region
 

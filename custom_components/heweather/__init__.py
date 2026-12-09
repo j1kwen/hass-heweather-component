@@ -30,7 +30,6 @@ from .const import (
     CONF_LOCATION_NAME,
     CONF_NAME,
     CONF_OPTIONS,
-    DOMAIN,
     LEGACY_API_HOST,
     MINOR_VERSION,
     SUBENTRY_REGION,

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import csv
 import io
-import logging
 from typing import Any
 
 import voluptuous as vol
@@ -59,8 +58,6 @@ from .helpers import (
     validate_api_host,
     validate_private_key,
 )
-
-_LOGGER = logging.getLogger(__name__)
 
 LOCATION_URL = (
     "https://raw.githubusercontent.com/qwd/LocationList/master/"
