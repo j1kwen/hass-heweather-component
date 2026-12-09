@@ -175,6 +175,7 @@
 - [和风天气开发者平台](https://dev.qweather.com/)
 - [和风天气定价文档](https://dev.qweather.com/docs/finance/pricing/)
 - [HACS 集成发布规范](https://hacs.xyz/docs/publish/integration/)
+- [城市列表数据：qwd/LocationList](https://github.com/qwd/LocationList)（配置流程中的省/市/区县及 Location ID 均来源于此）
 - [品牌图标来源：Home Assistant brands（heweather）](https://github.com/home-assistant/brands/tree/master/custom_integrations/heweather)
 - [问题反馈](https://github.com/j1kwen/hass-heweather-component/issues)
 
