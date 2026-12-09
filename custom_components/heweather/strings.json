@@ -296,7 +296,7 @@
     "sensor_option": {
       "options": {
         "temprature": "Outdoor temperature",
-        "feelsLike": "Feels like",
+        "feels_like": "Feels like",
         "humidity": "Humidity",
         "dew": "Dew point",
         "text": "Condition",
@@ -308,10 +308,10 @@
         "precip": "Precipitation (1 h)",
         "precip_intensity": "Precipitation intensity",
         "precip_type": "Precipitation type",
-        "windDir": "Wind direction",
+        "wind_dir": "Wind direction",
         "wind_degree": "Wind bearing",
-        "windScale": "Wind scale",
-        "windSpeed": "Wind speed",
+        "wind_scale": "Wind scale",
+        "wind_speed": "Wind speed",
         "wind_gust": "Wind gust",
         "qlty": "AQI",
         "category": "AQI category",

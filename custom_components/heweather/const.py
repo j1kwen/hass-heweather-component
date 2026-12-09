@@ -17,7 +17,7 @@ DOMAIN = "heweather"
 
 # Config entry versions
 VERSION = 2
-MINOR_VERSION = 3
+MINOR_VERSION = 4
 LEGACY_API_HOST = "devapi.qweather.com"
 
 # Config keys
@@ -131,7 +131,7 @@ OPTIONS = {
         UnitOfTemperature.CELSIUS,
         False,
     ),
-    "feelsLike": (
+    "feels_like": (
         "feelsLike",
         "体感温度",
         "mdi:home-thermometer",
@@ -167,10 +167,10 @@ OPTIONS = {
         False,
     ),
     "precip_type": ("precip_type", "降水类型", "mdi:water", None, False),
-    "windDir": ("windDir", "风向", "mdi:windsock", None, False),
+    "wind_dir": ("windDir", "风向", "mdi:windsock", None, False),
     "wind_degree": ("wind_degree", "风向角度", "mdi:compass", "°", False),
-    "windScale": ("windScale", "风力等级", "mdi:weather-windy", None, False),
-    "windSpeed": (
+    "wind_scale": ("windScale", "风力等级", "mdi:weather-windy", None, False),
+    "wind_speed": (
         "windSpeed",
         "风速",
         "mdi:weather-windy",
@@ -256,12 +256,12 @@ CONFIG_OPTIONS = {key: value[1] for key, value in OPTIONS.items()}
 # Enabled for new regions; users can change the selection later.
 DEFAULT_OPTIONS = [
     "temprature",
-    "feelsLike",
+    "feels_like",
     "humidity",
     "text",
     "precip",
-    "windDir",
-    "windSpeed",
+    "wind_dir",
+    "wind_speed",
     "pressure",
     "vis",
     "cloud",
@@ -279,4 +279,12 @@ CONSOLE_OPTIONS = {
     "balance": ["余额", "mdi:currency-cny", "CNY"],
     "accrued_this_month": ["本月应计费用", "mdi:cash", "CNY"],
     "accrued_previous_day": ["昨日应计费用", "mdi:cash-clock", "CNY"],
+}
+
+# Option keys renamed so they can be used as translation keys.
+OPTION_KEY_ALIASES = {
+    "feelsLike": "feels_like",
+    "windDir": "wind_dir",
+    "windScale": "wind_scale",
+    "windSpeed": "wind_speed",
 }

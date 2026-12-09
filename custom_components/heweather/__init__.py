@@ -44,6 +44,7 @@ from .const import (
     DEFAULT_UPDATE_INTERVAL,
     LEGACY_API_HOST,
     LEGACY_DISASTER_LEVEL,
+    OPTION_KEY_ALIASES,
     MINOR_VERSION,
     SUBENTRY_REGION,
     VERSION,
@@ -248,6 +249,11 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             level = data.get(CONF_DISASTERLEVEL)
             if isinstance(level, str) and level in LEGACY_DISASTER_LEVEL:
                 updates[CONF_DISASTERLEVEL] = LEGACY_DISASTER_LEVEL[level]
+            options = data.get(CONF_OPTIONS)
+            if isinstance(options, list):
+                renamed = [OPTION_KEY_ALIASES.get(item, item) for item in options]
+                if renamed != options:
+                    updates[CONF_OPTIONS] = renamed
             has_coordinates = bool(
                 data.get(CONF_LATITUDE) and data.get(CONF_LONGITUDE)
             )

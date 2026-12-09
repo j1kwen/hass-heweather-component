@@ -296,7 +296,7 @@
     "sensor_option": {
       "options": {
         "temprature": "室外温度",
-        "feelsLike": "体感温度",
+        "feels_like": "体感温度",
         "humidity": "室外湿度",
         "dew": "露点温度",
         "text": "天气描述",
@@ -308,10 +308,10 @@
         "precip": "小时累计降水量",
         "precip_intensity": "降水强度",
         "precip_type": "降水类型",
-        "windDir": "风向",
+        "wind_dir": "风向",
         "wind_degree": "风向角度",
-        "windScale": "风力等级",
-        "windSpeed": "风速",
+        "wind_scale": "风力等级",
+        "wind_speed": "风速",
         "wind_gust": "阵风风速",
         "qlty": "空气质量指数",
         "category": "空气质量指数级别",
