@@ -1,0 +1,79 @@
+{
+  "config": {
+    "flow_title": "HeFeng Weather",
+    "step": {
+      "api": {
+        "title": "API settings",
+        "description": "Set up the API key, warning level, sensors and province.",
+        "data": {
+          "api_key": "API key",
+          "options": "Enabled sensors",
+          "disasterlevel": "Warning level",
+          "disastermsg": "Warning details",
+          "province": "Province"
+        },
+        "data_description": {
+          "api_key": "The API key created in the QWeather console",
+          "options": "Weather data types to expose as sensors",
+          "disasterlevel": "Minimum warning level to include",
+          "disastermsg": "How much of the warning text to keep",
+          "province": "Province, municipality or autonomous region"
+        }
+      },
+      "city": {
+        "title": "Select a city",
+        "description": "Selected: {tip}",
+        "data": {
+          "city": "City"
+        },
+        "data_description": {
+          "city": "City you want to monitor"
+        }
+      },
+      "district": {
+        "title": "Select a district",
+        "description": "Selected: {tip}",
+        "data": {
+          "district": "District"
+        },
+        "data_description": {
+          "district": "District or county you want to monitor"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This location is already configured"
+    },
+    "error": {
+      "api_key_error": "The API key is not valid",
+      "unknown_error": "Unknown error",
+      "options_not_selected": "Select at least one data type"
+    }
+  },
+  "options": {
+    "flow_title": "HeFeng Weather",
+    "step": {
+      "api": {
+        "title": "API settings",
+        "description": "Current location: {tip}",
+        "data": {
+          "api_key": "API key",
+          "options": "Enabled sensors",
+          "disasterlevel": "Warning level",
+          "disastermsg": "Warning details"
+        },
+        "data_description": {
+          "api_key": "The API key created in the QWeather console",
+          "options": "Weather data types to expose as sensors",
+          "disasterlevel": "Minimum warning level to include",
+          "disastermsg": "How much of the warning text to keep"
+        }
+      }
+    },
+    "error": {
+      "api_key_error": "The API key is not valid",
+      "unknown_error": "Unknown error",
+      "options_not_selected": "Select at least one data type"
+    }
+  }
+}
