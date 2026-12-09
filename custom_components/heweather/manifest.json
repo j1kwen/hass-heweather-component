@@ -1,6 +1,7 @@
 {
   "domain": "heweather",
   "name": "HeFeng Weather",
+  "categories": ["weather_alerts"],
   "codeowners": ["@j1kwen"],
   "config_flow": true,
   "dependencies": [],
