@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "API Host",
-        "description": "填写和风天气账号的 API Host 与认证方式，两者都可以在[和风天气控制台](https://console.qweather.com)查看（设置页与项目管理 > 凭据）。",
+        "description": "填写和风天气账号的 API Host 与认证方式，两者都可以在[和风天气控制台]({console_url})查看（设置页与项目管理 > 凭据）。",
         "data": {
           "api_host": "API Host",
           "auth_method": "认证方式"
@@ -19,7 +19,7 @@
         "data": {
           "api_key": "API key"
         },
-        "description": "在[和风天气控制台](https://console.qweather.com)创建 API KEY 凭据。安全性低于 JWT，官方已宣布 2027 年起限制每日请求量。",
+        "description": "在[和风天气控制台]({console_url})创建 API KEY 凭据。安全性低于 JWT，官方已宣布 2027 年起限制每日请求量。",
         "data_description": {
           "api_key": "控制台凭据页面显示的 Key"
         }
@@ -144,7 +144,7 @@
       },
       "reconfigure": {
         "title": "设置",
-        "description": "当前 API Host：{host}。该 API Host 的所有设置都在这里修改，API Host 与凭据可在[和风天气控制台](https://console.qweather.com)查看。",
+        "description": "当前 API Host：{host}。该 API Host 的所有设置都在这里修改，API Host 与凭据可在[和风天气控制台]({console_url})查看。",
         "data": {
           "api_host": "API Host",
           "auth_method": "认证方式",

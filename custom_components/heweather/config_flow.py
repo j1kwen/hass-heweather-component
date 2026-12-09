@@ -62,6 +62,7 @@ from .const import (
     CONFIG_DISASTER_LEVEL,
     CONFIG_DISASTER_MSG,
     CONFIG_OPTIONS,
+    CONSOLE_URL,
     CURRENT_LOCATION_ID,
     CURRENT_LOCATION_NAME,
     DEFAULT_CONSOLE_UPDATE_INTERVAL,
@@ -479,6 +480,7 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
                 }
             ),
             errors=errors,
+            description_placeholders={"console_url": CONSOLE_URL},
         )
 
     async def _async_accept_credentials(
@@ -573,7 +575,10 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
                 }
             ),
             errors=errors,
-            description_placeholders={"host": entry.data[CONF_API_HOST]},
+            description_placeholders={
+                "host": entry.data[CONF_API_HOST],
+                "console_url": CONSOLE_URL,
+            },
         )
 
     async def async_step_api_key(
@@ -596,6 +601,7 @@ class HeWeatherConfigFlow(ConfigFlow, RegionFlowMixin, domain=DOMAIN):
             step_id="api_key",
             data_schema=vol.Schema({vol.Required(CONF_API_KEY): str}),
             errors=errors,
+            description_placeholders={"console_url": CONSOLE_URL},
         )
 
     async def async_step_jwt_key(

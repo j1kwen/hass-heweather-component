@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "API Host",
-        "description": "Enter the API Host of your QWeather account and how to authenticate. Both are available in the [QWeather console](https://console.qweather.com) (Settings, and Project > Credentials).",
+        "description": "Enter the API Host of your QWeather account and how to authenticate. Both are available in the [QWeather console]({console_url}) (Settings, and Project > Credentials).",
         "data": {
           "api_host": "API Host",
           "auth_method": "Authentication method"
@@ -19,7 +19,7 @@
         "data": {
           "api_key": "API key"
         },
-        "description": "Create an API KEY credential in the [QWeather console](https://console.qweather.com). API KEY is less secure than JWT and will be rate limited from 2027.",
+        "description": "Create an API KEY credential in the [QWeather console]({console_url}). API KEY is less secure than JWT and will be rate limited from 2027.",
         "data_description": {
           "api_key": "The key shown on the credential page in the console"
         }
@@ -144,7 +144,7 @@
       },
       "reconfigure": {
         "title": "Settings",
-        "description": "Current API Host: {host}. All settings for this API Host are changed here. API Host and credentials are available in the [QWeather console](https://console.qweather.com).",
+        "description": "Current API Host: {host}. All settings for this API Host are changed here. API Host and credentials are available in the [QWeather console]({console_url}).",
         "data": {
           "api_host": "API Host",
           "auth_method": "Authentication method",

@@ -65,6 +65,8 @@ ENDPOINT_AIR = "/airquality/v1/current/{latitude}/{longitude}"
 ENDPOINT_WARNING = "/weatheralert/v1/current/{latitude}/{longitude}"
 ENDPOINT_FINANCE = "/finance/v1/summary"
 
+CONSOLE_URL = "https://console.qweather.com"
+
 ATTR_UPDATE_TIME = "更新时间"
 ATTRIBUTION = "来自和风天气的天气数据"
 
